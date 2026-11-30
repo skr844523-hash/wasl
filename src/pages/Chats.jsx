@@ -11,6 +11,7 @@ import { db } from '../sdk/db'
 import { useI18n } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
+import { useInbox } from './Notifications'
 import { C, avatarFor, preview, markRead, safe, searchPeople, timeLabel } from '../hooks/wasl'
 import { enablePush, pushState, setChatMuted, syncBadge } from '../hooks/notify'
 
@@ -44,6 +45,7 @@ export default function Chats() {
   const prefs = usePrefs()
   const nav = useNavigate()
   const online = useOnline()
+  const { unread: inboxUnread } = useInbox()
 
   const [q, setQ] = useState('')
   const [showSearch, setShowSearch] = useState(false)
@@ -334,6 +336,10 @@ export default function Chats() {
               )}
             </div>
 
+            <button onClick={() => nav('/notifications')} className="relative p-2 rounded-full tap hover:surface-2" aria-label={t('notifCenter')}>
+              <Bell size={19} className="dim" />
+              {inboxUnread > 0 && <span className="absolute top-0.5 end-0 min-w-[16px] h-4 px-1 rounded-full brand-bg text-white text-[10px] font-bold flex items-center justify-center">{inboxUnread > 9 ? '9+' : inboxUnread}</span>}
+            </button>
             <button
               onClick={() => setComposeOpen(true)}
               className="p-2 -me-2 rounded-full tap hover:surface-2"

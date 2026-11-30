@@ -33,7 +33,9 @@ export async function initFcm(openUrl, showLocal) {
         const url = a && a.notification && a.notification.data && a.notification.data.url
         try { if (url && openUrl) openUrl(String(url)) } catch { /* ignore */ }
       })
-      await P.createChannel({ id: 'messages', name: 'Messages', importance: 5, visibility: 1, vibration: true }).catch(() => {})
+      for (const snd of [true, false]) for (const vib of [true, false]) {
+        await P.createChannel({ id: 'msg_' + (snd ? 's' : 'q') + (vib ? 'v' : 'n'), name: 'Messages' + (snd ? '' : ' (silent)') + (vib ? '' : ' (no vibration)'), importance: snd ? 5 : 3, visibility: 1, vibration: vib, ...(snd ? {} : { sound: '' }) }).catch(() => {})
+      }
     }
     let perm = await P.checkPermissions()
     if (perm.receive !== 'granted') perm = await P.requestPermissions()

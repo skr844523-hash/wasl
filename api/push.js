@@ -66,18 +66,22 @@ export default async function handler(req, res) {
     const text = String(body.body || '').slice(0, 300)
     const url = String(body.url || '').slice(0, 200)
     const icon = String(body.icon || '').slice(0, 400)
+    const type = String(body.type || '')
     const at = await accessToken()
     let sent = 0
     for (const uid of to) {
       // recipient's own switch: notifications off means nothing is sent
-      if ((await dbGet('shared/wasl_profiles/' + encodeURIComponent(uid) + '/notify/enabled', at)) === false) continue
+      const pref = (await dbGet('shared/wasl_profiles/' + encodeURIComponent(uid) + '/notify', at)) || {}
+      if (pref.enabled === false) continue
+      if (type && pref.types && pref.types[type] === false) continue
+      const channel = 'msg_' + (pref.sound === false ? 'q' : 's') + (pref.vibrate === false ? 'n' : 'v')
       const tokens = Object.keys((await dbGet('fcm/' + encodeURIComponent(uid), at)) || {})
       for (const token of tokens.slice(0, 10)) {
         const r = await fetch('https://fcm.googleapis.com/v1/projects/' + PROJECT + '/messages:send', {
           method: 'POST', headers: { Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: {
             token, notification: { title, body: text }, data: { url, from: caller },
-            android: { priority: 'HIGH', notification: { channel_id: 'messages', icon: 'ic_stat_wasl', color: '#10b981', ...(icon.startsWith('https://') ? { image: icon } : {}) } },
+            android: { priority: 'HIGH', notification: { channel_id: channel, icon: 'ic_stat_wasl', color: '#10b981', ...(icon.startsWith('https://') ? { image: icon } : {}) } },
           } }),
         })
         if (r.ok) sent++

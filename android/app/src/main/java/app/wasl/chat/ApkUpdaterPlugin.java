@@ -39,6 +39,22 @@ public class ApkUpdaterPlugin extends Plugin {
   }
 
   @PluginMethod
+  public void openNotificationSettings(PluginCall call) {
+    Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+    i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    getContext().startActivity(i);
+    call.resolve();
+  }
+
+  @PluginMethod
+  public void notificationsEnabled(PluginCall call) {
+    JSObject ret = new JSObject();
+    ret.put("enabled", androidx.core.app.NotificationManagerCompat.from(getContext()).areNotificationsEnabled());
+    call.resolve(ret);
+  }
+
+  @PluginMethod
   public void openInstallSettings(PluginCall call) {
     Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
     i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

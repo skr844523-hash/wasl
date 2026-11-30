@@ -1,4 +1,5 @@
 import { db, ensureChatIndexed } from '../sdk/db'
+import { notifyFollow } from './notify'
 import { social } from '../sdk/social'
 import { storage } from '../sdk/storage'
 import { useLiveShared } from '../sdk/useLive'
@@ -773,4 +774,19 @@ export function lastSeenLabel(iso, lang, t) {
   if (diff < 3600 * 1000) return t('lastSeen') + ' · ' + Math.round(diff / 60000) + (lang === 'ar' ? ' د' : 'm')
   if (diff < 86400 * 1000) return t('lastSeen') + ' · ' + Math.round(diff / 3600000) + (lang === 'ar' ? ' س' : 'h')
   return t('lastSeen') + ' · ' + new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })
+}
+
+
+/* ───────── follows ───────── */
+
+export const followId = (a, b) => 'f_' + a + '_' + b
+
+export async function followUser(me, targetId) {
+  if (!me || !targetId || me.id === targetId) return
+  await db.insertShared(C.follows, { followerId: me.id, targetId }, followId(me.id, targetId))
+  notifyFollow({ me, targetId })
+}
+
+export async function unfollowUser(meId, targetId) {
+  await db.deleteShared(C.follows, followId(meId, targetId))
 }

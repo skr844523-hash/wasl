@@ -7,7 +7,7 @@ import {
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { App as CapApp } from '@capacitor/app'
-import { checkDetailed, installUpdate, updaterSupported } from '../sdk/updater'
+import { checkDetailed, installUpdate, updaterSupported, notificationsAllowed, openNotificationSettings } from '../sdk/updater'
 import { auth } from '../sdk/auth'
 import { db } from '../sdk/db'
 import { files } from '../sdk/files'
@@ -188,6 +188,15 @@ export default function Settings() {
     }
   }
 
+  const setNotifyType = async (type, value) => {
+    try {
+      await updateProfile(user.id, { notify: { ...notifyPrefs, types: { ...(notifyPrefs.types || {}), [type]: value } } })
+      await refreshProfile()
+    } catch (e) { notify(t('error')) }
+  }
+  const [sysOn, setSysOn] = useState(null)
+  useEffect(() => { notificationsAllowed().then(setSysOn) }, [])
+
   const setNotifyPref = async (key, value) => {
     try {
       await updateProfile(user.id, { notify: { ...notifyPrefs, [key]: value } })
@@ -354,6 +363,12 @@ export default function Settings() {
                 on={notifyPrefs.preview}
                 onClick={() => setNotifyPref('preview', !notifyPrefs.preview)}
               />
+              {[['message', 'ntMessages'], ['request', 'ntRequests'], ['follow', 'ntFollows'], ['invite', 'ntInvites'], ['mention', 'ntMentions'], ['reaction', 'ntReactions'], ['story', 'ntStories']].map(([k, lbl]) => (
+                <SwitchRow key={k} Icon={Bell} label={t(lbl)} on={(notifyPrefs.types || {})[k] !== false} onClick={() => setNotifyType(k, (notifyPrefs.types || {})[k] === false)} />
+              ))}
+              <SwitchRow Icon={Bell} label={t('ntSound')} on={notifyPrefs.sound} onClick={() => setNotifyPref('sound', !notifyPrefs.sound)} />
+              <SwitchRow Icon={Bell} label={t('ntVibrate')} on={notifyPrefs.vibrate} onClick={() => setNotifyPref('vibrate', !notifyPrefs.vibrate)} />
+              {updaterSupported() && <Row Icon={Bell} label={t('ntSystem')} value={sysOn === null ? '' : sysOn ? t('ntAllowed') : t('ntBlocked')} onClick={async () => { await openNotificationSettings(); setTimeout(() => notificationsAllowed().then(setSysOn), 1500) }} />}
               <Row Icon={Send} label={t('testPush')} value={pushBusy ? t('loading') : ''} onClick={doTestPush} />
             </div>
           </div>

@@ -7,7 +7,7 @@ import { useSearchParams } from 'react-router-dom'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { db } from '../sdk/db'
-import { useLiveShared } from '../sdk/useLive'
+import { useLive, useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
 import {
@@ -48,6 +48,9 @@ export default function Stories() {
   const { data: stories, loading } = useLiveShared(C.stories, { order: '-createdAt', limit: 150 })
   const { data: views } = useLiveShared(C.storyViews, { limit: 600 })
   const { data: likes } = useLiveShared(C.storyLikes, { limit: 600 })
+  const { data: myFollows } = useLiveShared(C.follows, { filters: { followerId: user.id } })
+  const { data: myContacts } = useLive(C.contacts, { limit: 500 })
+  const [scope, setScope] = useState('following') // following (people I follow + my contacts) | everyone
 
   /* a plain UI clock: lets an expired story leave the feed without polling data */
   useEffect(() => {
@@ -76,7 +79,8 @@ export default function Stories() {
 
   const mutedMap = prefs.prefs.storyMuted || {}
   const mine = groups.find((g) => g.userId === user.id)
-  const othersAll = groups.filter((g) => g.userId !== user.id)
+  const known = useMemo(() => new Set([...(myFollows || []).map((f) => f.targetId), ...(myContacts || []).map((c) => c.userId)]), [myFollows, myContacts])
+  const othersAll = groups.filter((g) => g.userId !== user.id && (scope === 'everyone' || known.has(g.userId)))
   const others = othersAll.filter((g) => !mutedMap[g.userId])
   const mutedGroups = othersAll.filter((g) => mutedMap[g.userId])
 
@@ -318,7 +322,12 @@ export default function Stories() {
             ) : null}
           </button>
 
-          {others.length > 0 && <p className="dim text-[11px] font-semibold px-1 mt-4 mb-2">{t('stories')}</p>}
+          <div className="flex gap-2 mt-4 mb-2">
+            {[['following', 'storiesFollowing'], ['everyone', 'storiesEveryone']].map(([k, l]) => (
+              <button key={k} onClick={() => setScope(k)} className={'px-3 py-1 rounded-full text-xs font-semibold tap ' + (scope === k ? 'brand-bg text-white' : 'surface-2 dim border border-line')}>{t(l)}</button>
+            ))}
+          </div>
+          {others.length > 0 && <p className="dim text-[11px] font-semibold px-1 mb-2">{t('stories')}</p>}
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
             {others.map((g) => {

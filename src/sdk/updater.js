@@ -80,3 +80,8 @@ export async function installUpdate(url, onProgress) {
   await Native.install()
   return { started: true }
 }
+
+export async function openNotificationSettings() { try { await Native.openNotificationSettings() } catch { /* ignore */ } }
+export async function notificationsAllowed() {
+  try { return (await Native.notificationsEnabled()).enabled } catch { return null }
+}

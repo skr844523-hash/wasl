@@ -19,6 +19,7 @@ import Channel from './pages/Channel'
 import Settings from './pages/Settings'
 import Admin from './pages/Admin'
 import UserProfile from './pages/UserProfile'
+import Notifications from './pages/Notifications'
 import Requests from './pages/Requests'
 import { NewChatSheet } from './components/Compose'
 import { useUnreadChatCount } from './hooks/wasl'
@@ -149,6 +150,7 @@ function Shell() {
           <Route path="/admin" element={<Admin />} />
           <Route path="/u/:id" element={<UserProfile />} />
           <Route path="/requests" element={<Requests />} />
+          <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={<Navigate to="/chats" replace />} />
         </Routes>
       </div>

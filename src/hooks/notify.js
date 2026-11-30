@@ -14,7 +14,7 @@ const CACHE_TTL = 90 * 1000
 const MAX_RECIPIENTS = 15
 
 const cache = new Map()
-const DEFAULT_PREF = { enabled: true, preview: true, muted: [] }
+const DEFAULT_PREF = { enabled: true, preview: true, muted: [], types: {}, sound: true, vibrate: true }
 
 function ar() {
   return typeof document !== 'undefined' && document.documentElement.lang === 'ar'
@@ -24,6 +24,9 @@ function prefFromRow(row) {
   const n = (row && row.notify) || {}
   return {
     enabled: n.enabled !== false,
+    types: n.types && typeof n.types === 'object' ? n.types : {},
+    sound: n.sound !== false,
+    vibrate: n.vibrate !== false,
     preview: n.preview !== false,
     muted: Array.isArray(n.muted) ? n.muted : [],
   }
@@ -66,7 +69,7 @@ async function prefsFor(ids) {
     } catch (e) {
       rows = []
     }
-    for (const r of rows || []) cache.set(r.userId, { at: Date.now(), v: prefFromRow(r) })
+    for (const r of rows || []) cache.set(r.userId, { at: Date.now(), v: { ...prefFromRow(r), username: String(r.username || '') } })
     for (const id of stale) {
       if (!cache.has(id)) cache.set(id, { at: Date.now(), v: DEFAULT_PREF })
     }
@@ -127,9 +130,15 @@ export async function notifyMessage({ chat, me, message }) {
     const icon = isGroup ? chat.avatarUrl || undefined : me.avatarUrl || chat.avatarUrl || undefined
     const url = '#/chat/' + chat.id
 
+    const mentioned = (id) => {
+      const u = pref(id).username
+      return !!(isGroup && u && message && message.text && new RegExp('(^|\\s)@' + u.replace(/[^\w.]/g, '') + '(\\b|$)', 'i').test(String(message.text)))
+    }
     const targets = others.filter((id) => {
       const p = pref(id)
       if (!p.enabled) return false
+      if (mentioned(id)) return p.types.mention !== false
+      if (p.types.message === false) return false
       if (p.muted && p.muted.length && p.muted.includes(muteToken(chat.id, id))) return false
       return true
     })
@@ -143,7 +152,10 @@ export async function notifyMessage({ chat, me, message }) {
             from: isGroup ? me.displayName || '' : '',
           })
           try {
-            await push.send(id, { title, body, icon, url, type: 'message', key: 'msg_' + chat.id + '_' + me.id })
+            const m = mentioned(id)
+            await push.send(id, m
+              ? { title: ar() ? `${me.displayName || ''} أشار إليك في ${chat.title || ''}` : `${me.displayName || ''} mentioned you in ${chat.title || ''}`, body, icon, url, type: 'mention', key: 'men_' + chat.id + '_' + me.id }
+              : { title, body, icon, url, type: 'message', key: 'msg_' + chat.id + '_' + me.id })
           } catch (e) {
             /* best effort */
           }
@@ -167,7 +179,7 @@ export async function notifyInvite({ me, chat, memberIds }) {
       : `${me.displayName || 'WASL'} added you to "${chat.title || 'WASL'}"`
     await Promise.all(
       ids.map(async (id) => {
-        if (!pref(id).enabled) return
+        if (!pref(id).enabled || pref(id).types.invite === false) return
         try {
           await push.send(id, { title, body, icon: chat.avatarUrl || undefined, url: '#/chat/' + chat.id, type: 'invite' })
         } catch (e) {
@@ -205,7 +217,7 @@ export async function notifyStoryOwner({ story, me, kind, text }) {
     if (!story || !story.userId || !me) return
     if (story.userId === me.id) return
     const pref = await prefsFor([story.userId])
-    if (!pref(story.userId).enabled) return
+    if (!pref(story.userId).enabled || pref(story.userId).types.story === false) return
     const who = me.displayName || 'WASL'
     const body =
       kind === 'reaction'
@@ -229,7 +241,7 @@ export async function notifyReaction({ chat, message, me, emoji }) {
     if (!author || author === me.id) return
     const pref = await prefsFor([author])
     const p = pref(author)
-    if (!p.enabled) return
+    if (!p.enabled || p.types.reaction === false) return
     if (p.muted && p.muted.length && p.muted.includes(muteToken(chat.id, author))) return
     const who = me.displayName || 'WASL'
     const mark = emoji || '❤️'
@@ -255,7 +267,7 @@ export async function notifyMessageRequest({ me, targetId, note }) {
     if (!me || !targetId || targetId === me.id) return
     const pref = await prefsFor([targetId])
     const p = pref(targetId)
-    if (!p.enabled) return
+    if (!p.enabled || p.types.request === false) return
     const who = me.displayName || 'WASL'
     const snippet = String(note || '').slice(0, 100)
     const body =
@@ -281,7 +293,7 @@ export async function notifyRequestAccepted({ me, requesterId }) {
   try {
     if (!me || !requesterId || requesterId === me.id) return
     const pref = await prefsFor([requesterId])
-    if (!pref(requesterId).enabled) return
+    if (!pref(requesterId).enabled || pref(requesterId).types.request === false) return
     const who = me.displayName || 'WASL'
     await push.send(requesterId, {
       title: who,
@@ -336,6 +348,7 @@ export async function notifyFollow({ me, targetId }) {
   try {
     if (!me || !targetId || targetId === me.id) return
     const pref = await prefsFor([targetId])
+    if (!pref(targetId).enabled || pref(targetId).types.follow === false) { void 0 }
     const who = me.displayName || 'WASL'
     await push.send(targetId, {
       title: ar() ? 'وصل · متابع جديد' : 'WASL · new follower',

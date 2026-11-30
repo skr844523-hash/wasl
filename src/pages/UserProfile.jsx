@@ -8,9 +8,11 @@ import { db } from '../sdk/db'
 import { useI18n } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
+import { useLiveShared } from '../sdk/useLive'
+import { WEB_URL } from '../hooks/invite'
 import {
   C, addContact as saveContact, dmErrorText, hasPendingRequest, lastSeenLabel, openDm, privacyOf, safe,
-  sendMessageRequest, submitReport,
+  sendMessageRequest, submitReport, followUser, unfollowUser,
 } from '../hooks/wasl'
 
 export default function UserProfile() {
@@ -27,6 +29,18 @@ export default function UserProfile() {
   const [toast, setToast] = useState('')
   const [requested, setRequested] = useState(false)
   const [requestBusy, setRequestBusy] = useState(false)
+  const { data: followers } = useLiveShared(C.follows, { filters: { targetId: id } })
+  const { data: following } = useLiveShared(C.follows, { filters: { followerId: id } })
+  const isFollowing = (followers || []).some((f) => f.followerId === user.id)
+  const [followBusy, setFollowBusy] = useState(false)
+  const toggleFollow = async () => {
+    setFollowBusy(true)
+    try {
+      if (isFollowing) await unfollowUser(user.id, id)
+      else await followUser({ ...user, displayName: profile?.displayName || user.displayName, avatarUrl: profile?.avatarUrl || user.avatarUrl }, id)
+    } catch (e) { /* the live list shows the real state */ }
+    setFollowBusy(false)
+  }
 
   useEffect(() => {
     let alive = true
@@ -117,7 +131,7 @@ export default function UserProfile() {
     } catch (e) { notify(t('error')) }
   }
 
-  const appUrl = import.meta.env.VITE_APP_URL || window.location.origin
+  const appUrl = WEB_URL
   const profileUrl = appUrl + '/#/u/' + id
 
   const share = async () => {
@@ -179,6 +193,11 @@ export default function UserProfile() {
             </p>
           ) : null}
 
+          <div className="flex gap-6 mt-3 txt text-sm">
+            <span><b>{(followers || []).length}</b> <span className="dim">{t('followers')}</span></span>
+            <span><b>{(following || []).length}</b> <span className="dim">{t('followingN')}</span></span>
+          </div>
+
           <p className="dim text-[11px] mt-2">
             {online.has(person.userId) && pv.online !== false
               ? t('online')
@@ -199,6 +218,9 @@ export default function UserProfile() {
                   <span className="text-sm">
                     {requested ? t('requestPending') : needsRequest ? t('sendRequest') : t('startChatting')}
                   </span>
+                </button>
+                <button onClick={toggleFollow} disabled={followBusy} className={'flex items-center justify-center gap-2 border border-line font-bold rounded-2xl px-4 py-3 tap ' + (isFollowing ? 'surface txt' : 'surface-2 brand-txt')}>
+                  <span className="text-sm">{isFollowing ? t('unfollow') : t('follow')}</span>
                 </button>
                 <button onClick={toggleContact} className="flex items-center justify-center gap-2 surface border border-line txt font-bold rounded-2xl px-4 py-3 tap">
                   <UserPlus size={17} className={isContact ? 'brand-txt' : ''} />
