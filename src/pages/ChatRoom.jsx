@@ -12,6 +12,7 @@ import { PersonSearch } from '../components/Compose'
 import { db, ensureChatIndexed } from '../sdk/db'
 import { fetchLinkPreview } from '../sdk/fcm'
 import { useCalls } from '../components/CallUI'
+import Verified from '../components/Verified'
 import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
@@ -187,7 +188,7 @@ function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead
           onPointerLeave={pressEnd}
           onPointerCancel={pressEnd}
         >
-          {!mine && chat.type !== 'dm' && <p className="text-[11px] font-bold brand-txt mb-0.5">{m.senderName}</p>}
+          {!mine && chat.type !== 'dm' && <p className="text-[11px] font-bold brand-txt mb-0.5">{m.senderName}<Verified id={m.senderId} size={12} /></p>}
           {m.forwardedFrom ? (
             <p className={'text-[10.5px] mb-1 flex items-center gap-1 ' + (mine ? 'text-white/70' : 'dim')}>
               <Share2 size={10} /> {t('forwarded')}
@@ -577,8 +578,10 @@ export default function ChatRoom() {
     try {
       const link = (body.match(/https?:\/\/[^\s<>"']+/i) || [])[0]
       const preview = link ? await fetchLinkPreview(link) : null
-      await sendMessage(chat, me, { type: 'text', text: body, replyTo, preview })
-      setPending((cur) => cur.filter((p) => p.id !== temp.id))
+      const sent = await sendMessage(chat, me, { type: 'text', text: body, replyTo, preview })
+      // keep the placeholder until the real row is on screen, then drop it (no gap, no double)
+      setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _savedId: sent && sent.id } : p)))
+      setTimeout(() => setPending((cur) => cur.filter((p) => p.id !== temp.id)), 12000)
     } catch (e) {
       setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _failed: true, _pending: false } : p)))
     }
@@ -587,8 +590,9 @@ export default function ChatRoom() {
   const retryPending = async (temp) => {
     setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _failed: false, _pending: true } : p)))
     try {
-      await sendMessage(chat, me, { type: 'text', text: temp.text, replyTo: temp.replyTo })
-      setPending((cur) => cur.filter((p) => p.id !== temp.id))
+      const sent = await sendMessage(chat, me, { type: 'text', text: temp.text, replyTo: temp.replyTo })
+      setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _savedId: sent && sent.id } : p)))
+      setTimeout(() => setPending((cur) => cur.filter((p) => p.id !== temp.id)), 12000)
     } catch (e) {
       setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _failed: true, _pending: false } : p)))
     }
@@ -868,7 +872,14 @@ export default function ChatRoom() {
           ? (members.length || (chat.members || []).length) + ' ' + t('members')
           : t('channel')
 
-  const allMessages = messages.concat(pending)
+  // a placeholder is hidden the moment its saved row is in the list (never shown twice)
+  const isSaved = (p) => messages.some((m) => (p._savedId && m.id === p._savedId) || (!p._failed && m.senderId === user.id && !m.deletedAt && m.text === p.text && String(m.createdAt) >= new Date(Date.parse(p.createdAt) - 3000).toISOString()))
+  const shownPending = pending.filter((p) => !isSaved(p))
+  useEffect(() => {
+    const done = pending.filter((p) => p._savedId && isSaved(p)).map((p) => p.id)
+    if (done.length) setPending((cur) => cur.filter((p) => !done.includes(p.id)))
+  }, [messages, pending])
+  const allMessages = messages.concat(shownPending)
 
   /* Where the unread stretch starts: the first message from someone else that is
      newer than the read mark this device had when the conversation was opened. */
@@ -906,7 +917,7 @@ export default function ChatRoom() {
           <button onClick={() => setInfoOpen(true)} className="flex items-center gap-2.5 min-w-0 flex-1 text-start">
             <Avatar name={display.name} url={display.avatar} size={40} online={!!inChatOnline} />
             <span className="min-w-0">
-              <span className="block txt font-bold truncate text-[15px]">{display.name}</span>
+              <span className="block txt font-bold truncate text-[15px]">{display.name}{chat?.type === 'dm' ? <Verified id={display.otherId} /> : null}</span>
               <span className={'block text-[11px] truncate ' + (typingPeers.length || inChatOnline ? 'brand-txt' : 'dim')}>
                 {statusLine}
               </span>

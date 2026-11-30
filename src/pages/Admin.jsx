@@ -11,6 +11,9 @@ import { db } from '../sdk/db'
 import { useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
 import { useSession } from '../hooks/session'
+import { useRoles, POWERS, ROLE_PRESETS } from '../hooks/roles'
+import Verified from '../components/Verified'
+import { searchPeople } from '../hooks/wasl'
 import { C, MODERATION_SCOPE, safe, saveAppSettings, useAppSettings } from '../hooks/wasl'
 import { AI_MODEL, aiErrorKey, aiCheck } from '../hooks/gemini'
 import { getAiKey, setAiKey } from '../sdk/http'
@@ -45,10 +48,13 @@ function SwitchRow({ Icon, label, sub, on, onClick, disabled }) {
 export default function Admin() {
   const { t, lang, dir } = useI18n()
   const { isOwner, user } = useSession()
+  const { roles, verified, has, isStaff } = useRoles()
+  const [rq, setRq] = useState('')
+  const [rHits, setRHits] = useState([])
   const nav = useNavigate()
   const [stats, setStats] = useState(null)
   const [months, setMonths] = useState([])
-  const [tab, setTab] = useState('reports')
+  const [tab, setTab] = useState(isOwner ? 'reports' : 'users')
   const [q, setQ] = useState('')
   const [toast, setToast] = useState('')
   const [ai, setAi] = useState({ state: 'idle', key: '', models: 0 })
@@ -77,7 +83,7 @@ export default function Admin() {
   }, [])
 
   useEffect(() => {
-    if (!isOwner) { nav('/chats'); return }
+    if (!isOwner) { return }
     let alive = true
     ;(async () => {
       // shallow=true returns only the keys, so counting does not download every message
@@ -122,6 +128,43 @@ export default function Admin() {
       notify(t('error'))
     }
   }
+
+  const toggleVerified = async (userId) => {
+    try {
+      if (verified.has(userId)) await db.deleteShared(C.verified, userId)
+      else await db.upsertShared(C.verified, { userId, by: user.id }, userId, { visibleTo: 'public' })
+      notify(t('saved'))
+    } catch (e) { notify(t('error')) }
+  }
+
+  const deleteReported = async (r) => {
+    const ok = await safe(db.updateShared(C.messages, r.targetId, { deletedAt: new Date().toISOString(), text: '', mediaUrl: '', mediaName: '' }), null)
+    if (ok) await safe(db.updateShared(C.reports, r.id, { status: 'resolved', decidedAt: new Date().toISOString(), decidedBy: user.id }), null)
+    notify(ok ? t('saved') : t('error'))
+  }
+
+  const setRole = async (userId, role, powers) => {
+    try {
+      const map = {}; POWERS.forEach((p) => { map[p] = powers.includes(p) })
+      await db.upsertShared(C.roles, { userId, role, powers: map, by: user.id, at: new Date().toISOString() }, userId, { visibleTo: 'public' })
+      notify(t('saved'))
+    } catch (e) { notify(t('error')) }
+  }
+  const removeRole = async (userId) => { try { await db.deleteShared(C.roles, userId); notify(t('saved')) } catch (e) { notify(t('error')) } }
+
+  useEffect(() => {
+    const allowed = [has('reports') && 'reports', (has('suspend') || has('verify')) && 'users', isOwner && 'roles', isOwner && 'push', isOwner && 'ai'].filter(Boolean)
+    if (allowed.length && !allowed.includes(tab)) setTab(allowed[0])
+  }, [roles, isOwner])
+
+  useEffect(() => {
+    if (tab !== 'roles') return undefined
+    const term = rq.trim().replace(/^@/, '')
+    if (term.length < 2) { setRHits([]); return undefined }
+    let alive = true
+    const id = setTimeout(async () => { const rows = await searchPeople(term, user.id, { limit: 10 }); if (alive) setRHits(rows || []) }, 260)
+    return () => { alive = false; clearTimeout(id) }
+  }, [rq, tab])
 
   const setReportStatus = async (id, status) => {
     const ok = await safe(
@@ -180,7 +223,7 @@ export default function Admin() {
 
   const Back = dir === 'rtl' ? ArrowRight : ArrowLeft
 
-  if (!isOwner) {
+  if (!isStaff) {
     return (
       <div className="h-full flex flex-col items-center justify-center app-bg gap-3">
         <ShieldCheck size={28} className="dim" />
@@ -218,11 +261,12 @@ export default function Admin() {
           </div>
           <div className="flex gap-1.5 overflow-x-auto no-bar pb-2">
             {[
-              { key: 'reports', label: t('reports') },
-              { key: 'users', label: t('users') },
-              { key: 'push', label: t('notifications') },
-              { key: 'ai', label: t('aiTab') },
-            ].map((item) => (
+              { key: 'reports', label: t('reports'), ok: has('reports') },
+              { key: 'users', label: t('users'), ok: has('suspend') || has('verify') },
+              { key: 'roles', label: t('rolesTab'), ok: isOwner },
+              { key: 'push', label: t('notifications'), ok: isOwner },
+              { key: 'ai', label: t('aiTab'), ok: isOwner },
+            ].filter((x) => x.ok).map((item) => (
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
@@ -237,7 +281,7 @@ export default function Admin() {
 
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="max-w-5xl mx-auto w-full px-4 py-4 space-y-4">
-          {tab !== 'ai' && (
+          {isOwner && tab !== 'ai' && tab !== 'roles' && (
             <div className="grid grid-cols-3 gap-2.5">
               {[
                 { Icon: Users, label: t('usersCount'), value: stats ? stats.users : '—' },
@@ -429,6 +473,23 @@ export default function Admin() {
 
               <p className="dim text-[11px] leading-relaxed text-center px-3">{t('aiPrivacyNote')}</p>
             </div>
+          ) : tab === 'roles' ? (
+            <div className="space-y-3">
+              <p className="dim text-xs">{t('rolesHelp')}</p>
+              <div className="flex items-center gap-2 surface-2 border border-line rounded-2xl px-3 py-2.5">
+                <Search size={16} className="dim" />
+                <input value={rq} onChange={(e) => setRq(e.target.value)} placeholder={t('searchUsers')} className="bg-transparent outline-none flex-1 txt text-sm" />
+              </div>
+              {rHits.map((p) => (
+                <RoleCard key={p.userId} p={p} cur={roles[p.userId]} onSet={setRole} onRemove={removeRole} t={t} />
+              ))}
+              <p className="txt font-bold pt-2">{t('staffList')}</p>
+              {Object.values(roles).filter((r) => r && r.powers).map((r) => {
+                const p = (profiles || []).find((x) => x.userId === (r.userId || r.id)) || { userId: r.userId || r.id, displayName: r.userId || r.id }
+                return <RoleCard key={'s' + p.userId} p={p} cur={r} onSet={setRole} onRemove={removeRole} t={t} />
+              })}
+              {!Object.values(roles).length && <p className="dim text-sm">{t('noStaff')}</p>}
+            </div>
           ) : tab === 'reports' ? (
             <div>
               {months.length > 0 && (
@@ -467,7 +528,12 @@ export default function Admin() {
                       <button onClick={() => setReportStatus(r.id, 'dismissed')} className="flex items-center gap-1 text-xs dim surface-2 px-3 py-1.5 rounded-full tap">
                         <X size={12} /> {t('dismiss')}
                       </button>
-                      {r.targetType === 'user' && (
+                      {r.targetType === 'message' && has('delete') && (
+                        <button onClick={() => deleteReported(r)} className="flex items-center gap-1 text-xs text-red-400 surface-2 px-3 py-1.5 rounded-full tap">
+                          {t('deleteMessageAdmin')}
+                        </button>
+                      )}
+                      {r.targetType === 'user' && has('suspend') && (
                         <button
                           onClick={() => setStatus(r.targetId, 'suspended')}
                           className="flex items-center gap-1 text-xs text-red-400 surface-2 px-3 py-1.5 rounded-full tap ms-auto"
@@ -493,10 +559,15 @@ export default function Admin() {
                     <div key={p.userId} className="surface border border-line rounded-2xl p-2.5 flex items-center gap-3">
                       <Avatar name={p.displayName} url={p.avatarUrl} size={40} />
                       <div className="min-w-0 flex-1">
-                        <p className="txt text-sm font-semibold truncate">{p.displayName}</p>
+                        <p className="txt text-sm font-semibold truncate">{p.displayName}<Verified id={p.userId} size={13} />{roles[p.userId] ? <span className="ms-1.5 text-[9px] px-1.5 py-0.5 rounded-full brand-soft brand-txt">{t('role_' + (roles[p.userId].role || 'custom'))}</span> : null}</p>
                         <p className="dim text-[11px] truncate">@{p.username}{st !== 'active' ? ' · ' + st : ''}</p>
                       </div>
-                      {st === 'active' ? (
+                      {has('verify') && (
+                        <button onClick={() => toggleVerified(p.userId)} className={'text-[11px] surface-2 px-2.5 py-1.5 rounded-full tap ' + (verified.has(p.userId) ? 'text-sky-400' : 'dim')}>
+                          {verified.has(p.userId) ? t('unverify') : t('verifyUser')}
+                        </button>
+                      )}
+                      {!has('suspend') ? null : st === 'active' ? (
                         <button onClick={() => setStatus(p.userId, 'suspended')} className="text-[11px] text-amber-400 surface-2 px-2.5 py-1.5 rounded-full tap">
                           {t('suspend')}
                         </button>
@@ -523,6 +594,34 @@ export default function Admin() {
           <div className="surface border border-line txt text-xs px-4 py-2 rounded-full shadow-lg fade">{toast}</div>
         </div>
       )}
+    </div>
+  )
+}
+
+
+function RoleCard({ p, cur, onSet, onRemove, t }) {
+  const curPowers = cur && cur.powers ? POWERS.filter((x) => cur.powers[x] === true) : []
+  const toggle = (pw) => onSet(p.userId, 'custom', curPowers.includes(pw) ? curPowers.filter((x) => x !== pw) : [...curPowers, pw])
+  return (
+    <div className="surface border border-line rounded-2xl p-3">
+      <div className="flex items-center gap-3">
+        <Avatar name={p.displayName} url={p.avatarUrl} size={38} />
+        <div className="min-w-0 flex-1">
+          <p className="txt text-sm font-semibold truncate">{p.displayName}</p>
+          {p.username ? <p className="dim text-[11px]">@{p.username}</p> : null}
+        </div>
+        {cur ? <button onClick={() => onRemove(p.userId)} className="text-[11px] text-red-400 surface-2 px-2.5 py-1.5 rounded-full tap">{t('removeRole')}</button> : null}
+      </div>
+      <div className="flex gap-1.5 mt-2 flex-wrap">
+        {Object.entries(ROLE_PRESETS).map(([k, pw]) => (
+          <button key={k} onClick={() => onSet(p.userId, k, pw)} className={'text-[11px] px-2.5 py-1.5 rounded-full tap ' + (cur && cur.role === k ? 'brand-bg text-white' : 'surface-2 txt')}>{t('role_' + k)}</button>
+        ))}
+      </div>
+      <div className="flex gap-1.5 mt-2 flex-wrap">
+        {POWERS.map((pw) => (
+          <button key={pw} onClick={() => toggle(pw)} className={'text-[11px] px-2.5 py-1 rounded-full tap border ' + (curPowers.includes(pw) ? 'border-[var(--brand)] brand-txt' : 'border-line dim')}>{curPowers.includes(pw) ? '✓ ' : ''}{t('power_' + pw)}</button>
+        ))}
+      </div>
     </div>
   )
 }

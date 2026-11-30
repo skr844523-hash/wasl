@@ -1,3 +1,4 @@
+import Verified from '../components/Verified'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -642,6 +643,7 @@ export default function Chats() {
                           <p className={'truncate text-[15px] ' + (unread ? 'txt font-bold' : 'txt font-semibold')}>
                             <Highlight text={info.name} term={q} />
                           </p>
+                          {c.type === 'dm' && <Verified id={info.otherId} size={13} />}
                           {prefs.prefs.pinned[c.id] && <Pin size={11} className="brand-txt shrink-0" />}
                           {prefs.prefs.muted[c.id] && <BellOff size={11} className="dim shrink-0" />}
                           <span className={'ms-auto text-[11px] shrink-0 ' + (unread ? 'brand-txt font-semibold' : 'dim')}>

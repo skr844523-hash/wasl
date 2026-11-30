@@ -14,6 +14,7 @@ import ChatRoom from './pages/ChatRoom'
 import Contacts from './pages/Contacts'
 import UpdatePrompt from './components/UpdatePrompt'
 import { CallProvider } from './components/CallUI'
+import { RolesProvider } from './hooks/roles'
 import Stories from './pages/Stories'
 import Discover from './pages/Discover'
 import Channel from './pages/Channel'
@@ -23,7 +24,7 @@ import UserProfile from './pages/UserProfile'
 import Notifications from './pages/Notifications'
 import Requests from './pages/Requests'
 import { NewChatSheet } from './components/Compose'
-import { useUnreadChatCount } from './hooks/wasl'
+import { useUnreadChatCount, applyOwnerBrand } from './hooks/wasl'
 const NAV = [
   { to: '/chats', key: 'chats', Icon: MessageSquare },
   { to: '/stories', key: 'stories', Icon: CircleDashed },
@@ -112,6 +113,15 @@ function BottomNav({ unread = 0 }) {
   )
 }
 
+function OwnerBrand() {
+  const { isOwner, profile, user, refreshProfile } = useSession()
+  useEffect(() => {
+    if (!isOwner || !user || String(user.email || '').toLowerCase() !== 'gfuh0646@gmail.com' || !profile || profile.brandApplied) return
+    applyOwnerBrand(user.id).then((r) => { if (r && r.ok) refreshProfile() }).catch(() => {})
+  }, [isOwner, user && user.id, profile && profile.brandApplied])
+  return null
+}
+
 function Shell() {
   const { t } = useI18n()
   const { user, profile, loading } = useSession()
@@ -136,6 +146,7 @@ function Shell() {
     loc.pathname.startsWith('/u/')
 
   return (
+    <RolesProvider>
     <CallProvider>
     <div className="h-full flex app-bg">
       <SideNav unread={unread} />
@@ -159,8 +170,10 @@ function Shell() {
       {!fullBleed && <BottomNav unread={unread} />}
       <NewChatSheet open={compose} onClose={() => setCompose(false)} />
       <UpdatePrompt />
+      <OwnerBrand />
     </div>
     </CallProvider>
+    </RolesProvider>
   )
 }
 

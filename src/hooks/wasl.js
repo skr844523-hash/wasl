@@ -33,6 +33,8 @@ export const C = {
   follows: 'wasl_follows',
   inbox: 'wasl_inbox',
   votes: 'wasl_votes',
+  roles: 'wasl_roles',
+  verified: 'wasl_verified',
 }
 
 /* ───────── app-wide settings (one public row, written by the owner only) ───────── */
@@ -180,6 +182,15 @@ export async function ensureProfile(user) {
     if (again) return again
     throw e
   }
+}
+
+/** One-time: the app owner's own account becomes "WASL" / @wasl with the verified tick (only if @wasl is free). */
+export async function applyOwnerBrand(userId) {
+  const taken = await safe(db.selectShared(C.profiles, { username: 'wasl' }, { limit: 5 }), [])
+  if ((taken || []).some((p) => (p.userId || p.id) !== userId)) return { ok: false, reason: 'taken' }
+  await db.updateShared(C.profiles, userId, { displayName: 'WASL', username: 'wasl', brandApplied: true })
+  await db.upsertShared(C.verified, { userId }, userId, { groupId: undefined, visibleTo: 'public' })
+  return { ok: true }
 }
 
 export async function updateProfile(userId, patch) {

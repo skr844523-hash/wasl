@@ -1,3 +1,4 @@
+import Verified from './Verified'
 import { useEffect, useRef, useState } from 'react'
 import { Search, Check, X, Camera, Share2, ScanLine } from 'lucide-react'
 import QrScan, { parseProfileLink } from './QrScan'
@@ -96,14 +97,14 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
         {!q.trim() && recent.filter((r) => !excludeIds.includes(r.userId)).map((r) => (
           <button key={'r' + r.userId} onClick={() => pick(r)} className="w-full flex items-center gap-3 p-2.5 rounded-2xl tap text-start">
             <Avatar name={r.displayName} url={avatarFor(r)} size={38} />
-            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}</span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
+            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}<Verified id={r.userId} size={13} /></span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
           </button>
         ))}
         {!q.trim() && suggest.length > 0 && <p className="dim text-[11px] font-semibold px-1 pt-3 pb-1">{t('suggestedPeople')}</p>}
         {!q.trim() && suggest.filter((r) => !excludeIds.includes(r.userId)).map((r) => (
           <button key={'s' + r.userId} onClick={() => pick(r)} className="w-full flex items-center gap-3 p-2.5 rounded-2xl tap text-start">
             <Avatar name={r.displayName} url={avatarFor(r)} size={38} />
-            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}</span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
+            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}<Verified id={r.userId} size={13} /></span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
           </button>
         ))}
         {busy && <p className="dim text-sm py-3 text-center">{t('loading')}</p>}
@@ -121,7 +122,7 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
           >
             <Avatar name={r.displayName} url={avatarFor(r)} size={42} />
             <span className="min-w-0 flex-1">
-              <span className="block txt font-semibold truncate">{r.displayName}</span>
+              <span className="block txt font-semibold truncate">{r.displayName}<Verified id={r.userId} size={14} /></span>
               {r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}
             </span>
           </button>

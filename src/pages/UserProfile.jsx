@@ -10,6 +10,7 @@ import { useSession } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
 import { useLiveShared } from '../sdk/useLive'
 import { WEB_URL } from '../hooks/invite'
+import Verified from '../components/Verified'
 import {
   C, addContact as saveContact, dmErrorText, hasPendingRequest, lastSeenLabel, openDm, privacyOf, safe,
   sendMessageRequest, submitReport, followUser, unfollowUser,
@@ -184,7 +185,7 @@ export default function UserProfile() {
           <div className="rise">
             <Avatar name={person.displayName} url={canSeePhoto ? person.avatarUrl : ''} size={104} online={online.has(person.userId) && pv.online !== false} />
           </div>
-          <h2 className="font-display text-2xl font-extrabold txt mt-3 rise">{person.displayName}</h2>
+          <h2 className="font-display text-2xl font-extrabold txt mt-3 rise">{person.displayName}<Verified id={person.userId} size={20} /></h2>
           <p className="dim text-sm">@{person.username}</p>
 
           {person.bio ? (
