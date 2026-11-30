@@ -1,0 +1,10 @@
+{
+  "name": "wasl-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "WASL backend: accounts, data, groups, realtime, uploads, AI proxy, push",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node --no-warnings src/index.js", "test": "node --no-warnings test/e2e.test.js" },
+  "dependencies": { "ws": "^8.18.0" }
+}

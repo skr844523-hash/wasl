@@ -1,0 +1,152 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "admins": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (!root.child('admins').exists() || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')"
+      }
+    },
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+
+    "groups": {
+      "$gid": {
+        ".read": "auth != null && (data.child('members').child(auth.uid).exists() || data.child('owner').val() === auth.uid || !data.exists())",
+        ".write": "auth != null && ((!data.exists() && newData.child('owner').val() === auth.uid) || data.child('members').child(auth.uid).exists() || data.child('admins').child(auth.uid).exists() || data.child('owner').val() === auth.uid)"
+      }
+    },
+
+    "presence": {
+      ".read": "auth != null",
+      "$room": {
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+
+    "notifications": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$nid": {
+          ".write": "auth != null && (auth.uid === $uid || newData.exists())",
+          ".validate": "newData.hasChildren(['title', 'from', 'at'])"
+        }
+      }
+    },
+
+    "shared": {
+      "wasl_profiles": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && (auth.uid === $id || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')"
+        }
+      },
+
+      "wasl_app": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')"
+        }
+      },
+
+      "wasl_chats": {
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && newData.exists() && root.child('groups').child(newData.child('_g').val()).child('members').child(auth.uid).exists()"
+        }
+      },
+
+      "wasl_messages": {
+        ".indexOn": ["chatId"],
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && ((!data.exists() && newData.child('senderId').val() === auth.uid && root.child('groups').child(newData.child('_g').val()).child('members').child(auth.uid).exists()) || (data.exists() && newData.exists() && (data.child('senderId').val() === auth.uid || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')))"
+        }
+      },
+
+      "wasl_reads": {
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && newData.exists() && newData.child('userId').val() === auth.uid && root.child('groups').child(newData.child('_g').val()).child('members').child(auth.uid).exists()"
+        }
+      },
+
+      "wasl_reactions": {
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid && root.child('groups').child(newData.child('_g').val()).child('members').child(auth.uid).exists()) || (data.exists() && !newData.exists() && data.child('userId').val() === auth.uid))"
+        }
+      },
+
+      "wasl_pins": {
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && root.child('groups').child((newData.exists() ? newData : data).child('_g').val()).child('members').child(auth.uid).exists()"
+        }
+      },
+
+      "wasl_requests": {
+        "$id": {
+          ".read": "auth != null && (data.child('toId').val() === auth.uid || data.child('fromId').val() === auth.uid)",
+          ".write": "auth != null && ((!data.exists() && newData.child('fromId').val() === auth.uid) || (data.exists() && (data.child('toId').val() === auth.uid || data.child('fromId').val() === auth.uid)))"
+        }
+      },
+
+      "wasl_stories": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && (!newData.exists() || data.child('userId').val() === auth.uid)))"
+        }
+      },
+
+      "wasl_story_views": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('userId').val() === auth.uid))"
+        }
+      },
+
+      "wasl_story_likes": {
+        ".read": "auth != null",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && (!newData.exists() || data.child('userId').val() === auth.uid)))"
+        }
+      },
+
+      "wasl_channels": {
+        "$id": {
+          ".read": "auth != null && (data.child('isPublic').val() === true || root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists())",
+          ".write": "auth != null && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.exists() && newData.exists() && (data.child('ownerId').val() === auth.uid || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com' || (newData.child('title').val() === data.child('title').val() && newData.child('ownerId').val() === data.child('ownerId').val() && newData.child('groupId').val() === data.child('groupId').val()))))"
+        }
+      },
+
+      "wasl_posts": {
+        "$id": {
+          ".read": "auth != null && (data.child('_vis').val() === 'public' || root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists())",
+          ".write": "auth != null && ((!data.exists() && newData.child('authorId').val() === auth.uid) || (data.exists() && newData.exists() && (data.child('authorId').val() === auth.uid || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')))"
+        }
+      },
+
+      "wasl_reports": {
+        "$id": {
+          ".read": "auth != null && (data.child('_cr').val() === auth.uid || root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')",
+          ".write": "auth != null && ((!data.exists() && newData.child('reporterId').val() === auth.uid) || (newData.exists() && (root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')))"
+        }
+      },
+
+      "wasl_moderation": {
+        ".read": "auth != null && (root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')",
+        ".write": "auth != null && (root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com')"
+      }
+    }
+  }
+}

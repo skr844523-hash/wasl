@@ -1,0 +1,10 @@
+node_modules/
+dist/
+_removed_platform/
+*.log
+.DS_Store
+android/.gradle
+android/app/build
+android/build
+android/capacitor-cordova-android-plugins/build
+local.properties
