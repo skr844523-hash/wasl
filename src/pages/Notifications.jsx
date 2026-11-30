@@ -24,6 +24,13 @@ function ago(at, lang) {
   return new Date(at).toLocaleDateString(lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB', { day: '2-digit', month: '2-digit' })
 }
 
+function dayKey(at) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0)
+  if (at >= d0.getTime()) return 'dayToday'
+  if (at >= d0.getTime() - 86400000) return 'dayYesterday'
+  return 'dayOlder'
+}
+
 export default function Notifications() {
   const nav = useNavigate()
   const { t, lang, dir } = useI18n()
@@ -52,10 +59,14 @@ export default function Notifications() {
           {!rows.length && (
             <div className="flex flex-col items-center py-16 dim"><Bell size={36} /><p className="mt-3 text-sm">{t('notifEmpty')}</p></div>
           )}
-          {rows.map((r) => {
+          {rows.map((r, i) => {
             const Ic = ICONS[r.type] || Bell
+            const dk = dayKey(r.at || 0)
+            const head = i === 0 || dayKey(rows[i - 1].at || 0) !== dk
             return (
-              <button key={r.id} onClick={() => open(r)} className={'w-full flex items-center gap-3 p-3 rounded-2xl tap text-start ' + (r.read ? '' : 'brand-soft')}>
+              <div key={r.id}>
+                {head ? <p className="dim text-[11px] font-semibold px-3 pt-3 pb-1">{t(dk)}</p> : null}
+              <button onClick={() => open(r)} className={'w-full flex items-center gap-3 p-3 rounded-2xl tap text-start ' + (r.read ? '' : 'brand-soft')}>
                 {r.icon ? <Avatar name={r.title} url={r.icon} size={42} /> : <span className="w-[42px] h-[42px] rounded-full surface-2 flex items-center justify-center shrink-0"><Ic size={18} className="brand-txt" /></span>}
                 <span className="flex-1 min-w-0">
                   <span className="block txt font-semibold text-sm truncate">{r.title}</span>
@@ -64,6 +75,7 @@ export default function Notifications() {
                 <span className="dim text-[11px] shrink-0">{ago(r.at || 0, lang)}</span>
                 {!r.read && <span className="w-2 h-2 rounded-full brand-bg shrink-0" />}
               </button>
+              </div>
             )
           })}
         </div>

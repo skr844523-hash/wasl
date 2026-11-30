@@ -34,6 +34,25 @@ export default function UserProfile() {
   const { data: following } = useLiveShared(C.follows, { filters: { followerId: id } })
   const isFollowing = (followers || []).some((f) => f.followerId === user.id)
   const [followBusy, setFollowBusy] = useState(false)
+  const [listOpen, setListOpen] = useState(null)
+  const [listPeople, setListPeople] = useState({})
+  const followsMe = (following || []).some((f) => f.targetId === user.id)
+  const { data: myFollowing } = useLiveShared(C.follows, { filters: { followerId: user.id } })
+  const myFollowIds = new Set((myFollowing || []).map((f) => f.targetId))
+  const mutual = (followers || []).filter((f) => myFollowIds.has(f.followerId) && f.followerId !== user.id).length
+  useEffect(() => {
+    if (!listOpen) return undefined
+    const ids = (listOpen === 'followers' ? followers : following || []).map((f) => (listOpen === 'followers' ? f.followerId : f.targetId)).filter((x) => !listPeople[x])
+    if (!ids.length) return undefined
+    let alive = true
+    safe(db.selectShared(C.profiles, { userId: { in: ids.slice(0, 100) } }, { limit: 100 }), []).then((rows) => {
+      if (!alive) return
+      const m = {}
+      for (const r of rows || []) m[r.userId] = r
+      setListPeople((c) => ({ ...c, ...m }))
+    })
+    return () => { alive = false }
+  }, [listOpen, (followers || []).length, (following || []).length])
   const toggleFollow = async () => {
     setFollowBusy(true)
     try {
@@ -195,9 +214,15 @@ export default function UserProfile() {
           ) : null}
 
           <div className="flex gap-6 mt-3 txt text-sm">
-            <span><b>{(followers || []).length}</b> <span className="dim">{t('followers')}</span></span>
-            <span><b>{(following || []).length}</b> <span className="dim">{t('followingN')}</span></span>
+            <button onClick={() => setListOpen('followers')} className="tap"><b>{(followers || []).length}</b> <span className="dim">{t('followers')}</span></button>
+            <button onClick={() => setListOpen('following')} className="tap"><b>{(following || []).length}</b> <span className="dim">{t('followingN')}</span></button>
           </div>
+          {!isMe && (followsMe || mutual > 0) ? (
+            <div className="flex gap-2 mt-2 flex-wrap justify-center">
+              {followsMe ? <span className="surface-2 txt text-[11px] px-2.5 py-1 rounded-full">{t('followsYou')}</span> : null}
+              {mutual > 0 ? <span className="surface-2 dim text-[11px] px-2.5 py-1 rounded-full">{mutual} {t('mutualN')}</span> : null}
+            </div>
+          ) : null}
 
           <p className="dim text-[11px] mt-2">
             {online.has(person.userId) && pv.online !== false
@@ -241,6 +266,30 @@ export default function UserProfile() {
           )}
         </div>
       </div>
+
+      <Sheet open={!!listOpen} onClose={() => setListOpen(null)} title={listOpen === 'followers' ? t('followers') : t('followingN')}>
+        {(() => {
+          const rows = (listOpen === 'followers' ? followers : following) || []
+          const ids = rows.map((f) => (listOpen === 'followers' ? f.followerId : f.targetId))
+          if (!ids.length) return <p className="dim text-sm text-center py-6">{listOpen === 'followers' ? t('noFollowers') : t('noFollowing')}</p>
+          return (
+            <div className="flex flex-col gap-1 max-h-[60vh] overflow-y-auto">
+              {ids.map((pid) => {
+                const pp = listPeople[pid]
+                return (
+                  <button key={pid} onClick={() => { setListOpen(null); nav('/u/' + pid) }} className="flex items-center gap-3 p-2 rounded-2xl tap hover:surface-2 text-start">
+                    <Avatar name={pp ? pp.displayName : '?'} url={pp ? pp.avatarUrl : ''} size={40} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block txt font-semibold truncate text-sm">{pp ? pp.displayName : '...'}<Verified id={pid} size={13} /></span>
+                      {pp && pp.username ? <span className="block dim text-xs truncate">@{pp.username}</span> : null}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          )
+        })()}
+      </Sheet>
 
       <Sheet open={qrOpen} onClose={() => setQrOpen(false)} title={t('myQR')}>
         <div className="flex flex-col items-center">

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { MessageSquare, CircleDashed, Compass, Users, Settings as SettingsIcon, ShieldCheck } from 'lucide-react'
 import { LanguageProvider, ThemeProvider, useI18n } from './hooks/ui'
@@ -21,7 +21,7 @@ import Channel from './pages/Channel'
 import Settings from './pages/Settings'
 import Admin from './pages/Admin'
 import UserProfile from './pages/UserProfile'
-import Notifications from './pages/Notifications'
+import Notifications, { useInbox } from './pages/Notifications'
 import Requests from './pages/Requests'
 import { NewChatSheet } from './components/Compose'
 import { useUnreadChatCount, applyOwnerBrand } from './hooks/wasl'
@@ -113,6 +113,38 @@ function BottomNav({ unread = 0 }) {
   )
 }
 
+function InboxBanner() {
+  const { rows } = useInbox()
+  const { user } = useSession()
+  const nav = useNavigate()
+  const loc = useLocation()
+  const seen = useRef(null)
+  const [shown, setShown] = useState(null)
+  useEffect(() => {
+    if (!user) return
+    if (seen.current === null) { if (rows.length || true) seen.current = new Set(rows.map((r) => r.id)); return }
+    const fresh = rows.filter((r) => !r.read && !seen.current.has(r.id) && (Date.now() - (r.at || 0)) < 60000)
+    for (const r of rows) seen.current.add(r.id)
+    if (!fresh.length) return
+    const r = fresh[0]
+    if (r.url && loc.pathname === String(r.url).replace(/^#/, '')) return
+    setShown(r)
+    const id = setTimeout(() => setShown(null), 4500)
+    return () => clearTimeout(id)
+  }, [rows.length, user && user.id])
+  if (!shown) return null
+  return (
+    <button
+      onClick={() => { const r = shown; setShown(null); if (r.url) nav(String(r.url).replace(/^#/, '')); else nav('/notifications') }}
+      className="fixed inset-x-3 z-[60] surface border border-line rounded-2xl shadow-lg px-4 py-3 text-start fade"
+      style={{ top: 'calc(var(--sat) + 0.5rem)' }}
+    >
+      <span className="block txt font-semibold text-sm truncate">{shown.title}</span>
+      <span className="block dim text-xs truncate">{shown.body}</span>
+    </button>
+  )
+}
+
 function OwnerBrand() {
   const { isOwner, profile, user, refreshProfile } = useSession()
   useEffect(() => {
@@ -171,6 +203,7 @@ function Shell() {
       <NewChatSheet open={compose} onClose={() => setCompose(false)} />
       <UpdatePrompt />
       <OwnerBrand />
+      <InboxBanner />
     </div>
     </CallProvider>
     </RolesProvider>
