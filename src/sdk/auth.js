@@ -125,7 +125,7 @@ async function googleSignIn() {
       // Show one clear message instead of a raw plugin error, and keep the log for support.
       console.warn('[wasl] native Google sign-in failed', e)
       if (c.includes('cancel') || c.includes('12501')) throw sdkError('CANCELLED', 'CANCELLED', 0)
-      throw sdkError('GOOGLE_FAILED', 'GOOGLE_FAILED', 0)
+      throw Object.assign(sdkError('GOOGLE_FAILED', 'GOOGLE_FAILED', 0), { detail: String((e && (e.message || e.code)) || '').slice(0, 120) })
     }
     if (!native && (c.includes('popup') || c.includes('operation-not-supported'))) {
       try { await signInWithRedirect(fauth, provider); return null } catch (e2) { throw mapAuthError(e2) }
