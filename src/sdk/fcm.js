@@ -1,0 +1,70 @@
+// Background push (FCM). Registers this device's token under fcm/{uid}/{token} and
+// routes taps / foreground messages. No-op on the web.
+import { Capacitor } from '@capacitor/core'
+import { ref, set, remove } from 'firebase/database'
+import { rtdb, fauth } from './firebase'
+
+export const PUSH_API = 'https://wasl-iota-six.vercel.app/api/push'
+let plugin = null
+let current = ''
+let wired = false
+
+async function load() {
+  if (plugin) return plugin
+  try { plugin = (await import('@capacitor/push-notifications')).PushNotifications } catch { plugin = null }
+  return plugin
+}
+
+export async function initFcm(openUrl, showLocal) {
+  if (!Capacitor.isNativePlatform()) return false
+  const P = await load()
+  if (!P) return false
+  try {
+    if (!wired) {
+      wired = true
+      await P.addListener('registration', async (t) => {
+        current = t.value
+        const u = fauth.currentUser
+        if (u && current) await set(ref(rtdb, 'fcm/' + u.uid + '/' + current), Date.now()).catch(() => {})
+      })
+      await P.addListener('registrationError', (e) => console.warn('[wasl] fcm', e))
+      await P.addListener('pushNotificationReceived', (n) => { try { showLocal && showLocal({ title: n.title, body: n.body }) } catch { /* ignore */ } })
+      await P.addListener('pushNotificationActionPerformed', (a) => {
+        const url = a && a.notification && a.notification.data && a.notification.data.url
+        try { if (url && openUrl) openUrl(String(url)) } catch { /* ignore */ }
+      })
+      await P.createChannel({ id: 'messages', name: 'Messages', importance: 5, visibility: 1, vibration: true }).catch(() => {})
+    }
+    let perm = await P.checkPermissions()
+    if (perm.receive !== 'granted') perm = await P.requestPermissions()
+    if (perm.receive !== 'granted') return false
+    await P.register()
+    return true
+  } catch (e) { console.warn('[wasl] fcm init', e); return false }
+}
+
+export async function dropFcmToken() {
+  try {
+    const u = fauth.currentUser
+    if (u && current) await remove(ref(rtdb, 'fcm/' + u.uid + '/' + current))
+  } catch { /* ignore */ }
+}
+
+// -> number of devices reached by the sender function (0 when none / unreachable)
+export async function sendViaFcm(to, payload) {
+  try {
+    const u = fauth.currentUser
+    if (!u) return 0
+    const token = await u.getIdToken()
+    const ctl = new AbortController()
+    const t = setTimeout(() => ctl.abort(), 8000)
+    const res = await fetch(PUSH_API, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ to, ...payload }),
+    })
+    clearTimeout(t)
+    if (!res.ok) return 0
+    return Number((await res.json()).sent) || 0
+  } catch { return 0 }
+}

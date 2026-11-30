@@ -1,3 +1,5 @@
+import { initFcm } from '../sdk/fcm'
+import { showLocal } from '../sdk/push'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { auth } from '../sdk/auth'
 import { db } from '../sdk/db'
@@ -34,6 +36,12 @@ export function SessionProvider({ children }) {
       try { if (unsub) unsub() } catch (e) { /* ignore */ }
     }
   }, [])
+
+  // background push: register this device once signed in (native only)
+  useEffect(() => {
+    if (!user) return
+    initFcm((u) => { location.hash = String(u).replace(/^#/, '') }, showLocal)
+  }, [user && user.id])
 
   // keep "last seen" honest: written from a live session, never invented
   useEffect(() => {

@@ -17,6 +17,7 @@ import {
 } from 'firebase/auth'
 import { ref, get, set } from 'firebase/database'
 import { fauth, rtdb, OWNER_EMAIL } from './firebase'
+import { dropFcmToken } from './fcm'
 
 function sdkError(message, code, status) {
   return Object.assign(new Error(message || code || 'ERROR'), { code: code || 'ERROR', status: status || 0 })
@@ -169,6 +170,7 @@ export const auth = {
   async signInWithGoogle() { return googleSignIn() },
 
   async signOut() {
+    try { await dropFcmToken() } catch { /* ignore */ }
     try { await fbSignOut(fauth) } catch { /* offline: still signed out locally */ }
     currentUser = null
     emit()

@@ -33,6 +33,14 @@
         }
       }
     },
+    "fcm": {
+      "$uid": {
+        ".read": false,
+        "$token": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
     "notifications": {
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",

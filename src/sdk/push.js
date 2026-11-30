@@ -5,6 +5,7 @@
 import { ref, get, push as rpush, set } from 'firebase/database'
 import { rtdb, fauth } from './firebase'
 import { onNotify, startRealtime } from './realtime'
+import { sendViaFcm } from './fcm'
 
 const uid = () => (fauth.currentUser && fauth.currentUser.uid) || ''
 const isNative = () => typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
@@ -43,6 +44,9 @@ async function show(n) {
 async function deliver(to, payload) {
   const target = to || uid()
   if (!target) return { sent: 0 }
+  // real background push first; the in-database row is the fallback when no device is reachable
+  const p = { title: String(payload.title || 'WASL'), body: String(payload.body || ''), url: String(payload.url || ''), icon: String(payload.icon || '') }
+  if (target !== uid() && (await sendViaFcm(target, p)) > 0) return { sent: 1 }
   const nref = rpush(ref(rtdb, 'notifications/' + target))
   await set(nref, {
     title: String(payload.title || 'WASL').slice(0, 120),
@@ -54,6 +58,8 @@ async function deliver(to, payload) {
   })
   return { sent: 1 }
 }
+
+export const showLocal = (n) => show(n)
 
 export const push = {
   async send(to, payload = {}) {
