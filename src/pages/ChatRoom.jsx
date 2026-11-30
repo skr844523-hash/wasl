@@ -4,12 +4,13 @@ import {
   ArrowRight, ArrowLeft, Send, Paperclip, Smile, Mic, Image as ImageIcon, FileText, MapPin,
   MoreVertical, Search, Check, CheckCheck, X, Reply, Trash2, Pencil, Copy, Flag, ChevronDown,
   Loader2, Users, UserPlus, ShieldCheck, LogOut, Ban, Play, Pause, Clock, Lock, Pin, Star,
-  Share2, Languages, Sparkles,
+  Share2, Languages, Sparkles, BarChart3,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { PersonSearch } from '../components/Compose'
 import { db, ensureChatIndexed } from '../sdk/db'
+import { fetchLinkPreview } from '../sdk/fcm'
 import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
@@ -18,7 +19,7 @@ import { useSession, usePrefs } from '../hooks/session'
 import { useChatPresence, useOnline } from '../hooks/presence'
 import {
   C, clockLabel, dayKey, dayLabel, deleteMessage, editMessage, filterInvitable, lastSeenLabel,
-  markRead, pinMessage, preview, privacyOf, sendMessage, submitReport, toggleReaction, toggleStar,
+  castVote, markRead, pinMessage, preview, privacyOf, sendMessage, submitReport, toggleReaction, toggleStar,
   unpinMessage, uploadMedia, kindOf, safe, useAppSettings,
 } from '../hooks/wasl'
 
@@ -121,7 +122,38 @@ function MsgImage({ url, mine, t }) {
   )
 }
 
-function MessageBubble({ m, mine, chat, reactions, showRead, onAction, translation, t, lang }) {
+function openExternal(url) {
+  import('@capacitor/browser').then((m) => m.Browser.open({ url })).catch(() => window.open(url, '_blank'))
+}
+
+function PollBody({ m, mine, votes, meId, onVote, t }) {
+  const opts = m.pollOptions || []
+  const mineVote = votes.find((v) => v.userId === meId)
+  const total = votes.length
+  return (
+    <div className="mb-1 min-w-[200px]">
+      <p className={'text-[14.5px] font-semibold mb-1 ' + (mine ? 'text-white' : 'txt')}>{m.text}</p>
+      <p className={'text-[11px] mb-1 ' + (mine ? 'text-white/70' : 'dim')}>📊 {m.pollMulti ? t('pollMulti') : t('pollSingle')}</p>
+      {opts.map((o, i) => {
+        const n = votes.filter((v) => (v.options || []).includes(i)).length
+        const pct = total ? Math.round((n / total) * 100) : 0
+        const on = !!(mineVote && (mineVote.options || []).includes(i))
+        return (
+          <button key={i} onClick={() => onVote(m, i, mineVote)} className={'relative w-full text-start rounded-xl overflow-hidden mb-1.5 px-3 py-2 border tap ' + (on ? 'border-[var(--brand)]' : mine ? 'border-white/25' : 'border-line')}>
+            <span className={'absolute inset-y-0 start-0 ' + (mine ? 'bg-white/20' : 'brand-soft')} style={{ width: pct + '%' }} />
+            <span className="relative flex items-center justify-between gap-2 text-[13px]">
+              <span className={mine ? 'text-white' : 'txt'}>{on ? '✓ ' : ''}{o}</span>
+              <span className={'text-[11px] ' + (mine ? 'text-white/70' : 'dim')}>{n}</span>
+            </span>
+          </button>
+        )
+      })}
+      <p className={'text-[10.5px] ' + (mine ? 'text-white/60' : 'dim')}>{total} {t('pollVotes')}</p>
+    </div>
+  )
+}
+
+function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead, onAction, translation, t, lang }) {
   const myReacts = reactions.filter((r) => r.messageId === m.id)
   const pressRef = useRef(null)
   /* On a phone a right-click does not exist: a long press is the only way into the
@@ -181,6 +213,8 @@ function MessageBubble({ m, mine, chat, reactions, showRead, onAction, translati
               <FileText size={20} />
               <span className="text-[13px] underline truncate">{m.mediaName || 'file'}</span>
             </a>
+          ) : m.type === 'poll' ? (
+            <PollBody m={m} mine={mine} votes={votes || []} meId={meId} onVote={onVote} t={t} />
           ) : m.type === 'location' ? (
             <a
               href={'https://www.openstreetmap.org/?mlat=' + m.lat + '&mlon=' + m.lng + '#map=16/' + m.lat + '/' + m.lng}
@@ -193,10 +227,20 @@ function MessageBubble({ m, mine, chat, reactions, showRead, onAction, translati
             </a>
           ) : null}
 
-          {!m.deletedAt && m.text ? (
+          {!m.deletedAt && m.text && m.type !== 'poll' ? (
             <p className={'text-[14.5px] leading-relaxed whitespace-pre-wrap break-words ' + (mine ? 'text-white' : 'txt')}>
               {renderText(m.text, mine)}
             </p>
+          ) : null}
+          {!m.deletedAt && m.preview && m.preview.url ? (
+            <a href={m.preview.url} target="_blank" rel="noreferrer" onClick={(e) => { e.preventDefault(); openExternal(m.preview.url) }} className={'block mt-1.5 rounded-xl overflow-hidden border ' + (mine ? 'border-white/25 bg-black/10' : 'border-line surface-2')}>
+              {m.preview.image ? <img src={m.preview.image} alt="" loading="lazy" className="w-full max-h-40 object-cover" onError={(e) => { e.currentTarget.style.display = 'none' }} /> : null}
+              <div className="px-2.5 py-1.5">
+                <p className={'text-[10px] ' + (mine ? 'text-white/60' : 'dim')}>{m.preview.site}</p>
+                <p className={'text-[12.5px] font-semibold line-clamp-2 ' + (mine ? 'text-white' : 'txt')}>{m.preview.title}</p>
+                {m.preview.description ? <p className={'text-[11.5px] line-clamp-2 ' + (mine ? 'text-white/75' : 'dim')}>{m.preview.description}</p> : null}
+              </div>
+            </a>
           ) : null}
           {translation ? (
             <div className={'mt-1.5 pt-1.5 border-t ' + (mine ? 'border-white/25' : 'border-[var(--line)]')}>
@@ -295,6 +339,19 @@ export default function ChatRoom() {
     limit: 80,
   })
   const { data: reactions } = useLiveShared(C.reactions, { filters: { chatId: id }, limit: 500 })
+  const { data: votes } = useLiveShared(C.votes, { filters: { chatId: id }, limit: 1000 })
+  const [pollOpen, setPollOpen] = useState(false)
+  const [pollQ, setPollQ] = useState('')
+  const [pollOpts, setPollOpts] = useState(['', ''])
+  const [pollMulti, setPollMulti] = useState(false)
+  const doVote = async (msg, i, cur) => { try { await castVote(chat, msg, me, i, cur) } catch (e) { showToast(t('error')) } }
+  const doPoll = async () => {
+    const options = pollOpts.map((x) => x.trim()).filter(Boolean)
+    if (!pollQ.trim() || options.length < 2) return
+    setPollOpen(false)
+    try { await sendMessage(chat, me, { type: 'poll', text: pollQ.trim().slice(0, 200), pollOptions: options, pollMulti }) } catch (e) { showToast(t('error')) }
+    setPollQ(''); setPollOpts(['', '']); setPollMulti(false)
+  }
   const { data: reads } = useLiveShared(C.reads, { filters: { chatId: id }, limit: 20 })
   const { data: pins } = useLiveShared(C.pins, { filters: { chatId: id }, limit: 4 })
   const { data: myStars } = useLive(C.stars, { limit: 200 })
@@ -382,12 +439,30 @@ export default function ChatRoom() {
 
   const showRead = chat?.type === 'group' ? true : privacyOf(partner).receipts !== false
 
+  const [nowTick, setNowTick] = useState(Date.now())
+  useEffect(() => { const i = setInterval(() => setNowTick(Date.now()), 15000); return () => clearInterval(i) }, [])
+  const swept = useRef(new Set())
   const loadedMessages = useMemo(() => {
     const map = new Map()
     for (const m of older || []) map.set(m.id, m)
     for (const m of liveMessages || []) map.set(m.id, m)
-    return [...map.values()].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-  }, [liveMessages, older])
+    return [...map.values()]
+      .filter((m) => !m.expiresAt || Date.parse(m.expiresAt) > nowTick)
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+  }, [liveMessages, older, nowTick])
+
+  /* the sender's device erases its own expired messages for everyone */
+  useEffect(() => {
+    for (const m of [...(liveMessages || []), ...(older || [])]) {
+      if (m.expiresAt && !m.deletedAt && m.senderId === user.id && Date.parse(m.expiresAt) <= nowTick && !swept.current.has(m.id)) {
+        swept.current.add(m.id)
+        deleteMessage(m.id).catch(() => swept.current.delete(m.id))
+      }
+    }
+  }, [liveMessages, older, nowTick, user.id])
+  const setDisappear = async (sec) => {
+    try { await db.updateShared(C.chats, chat.id, { disappearAfter: sec }); setChat((c) => ({ ...c, disappearAfter: sec })); } catch (e) { showToast(t('error')) }
+  }
 
   const messages = searchHits || loadedMessages
 
@@ -490,7 +565,9 @@ export default function ChatRoom() {
     setPending((cur) => [...cur, temp])
     setTyping(false)
     try {
-      await sendMessage(chat, me, { type: 'text', text: body, replyTo })
+      const link = (body.match(/https?:\/\/[^\s<>"']+/i) || [])[0]
+      const preview = link ? await fetchLinkPreview(link) : null
+      await sendMessage(chat, me, { type: 'text', text: body, replyTo, preview })
       setPending((cur) => cur.filter((p) => p.id !== temp.id))
     } catch (e) {
       setPending((cur) => cur.map((p) => (p.id === temp.id ? { ...p, _failed: true, _pending: false } : p)))
@@ -954,6 +1031,9 @@ export default function ChatRoom() {
                     mine={mine}
                     chat={chat || {}}
                     reactions={reactions || []}
+                    votes={(votes || []).filter((v) => v.messageId === m.id)}
+                    meId={me.id}
+                    onVote={doVote}
                     showRead={showRead}
                     onAction={setActionMsg}
                     translation={translations[m.id] || ''}
@@ -1081,12 +1161,25 @@ export default function ChatRoom() {
       <input ref={fileRef} type="file" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendFile(f) }} />
       <input ref={imgRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendFile(f) }} />
 
+      <Sheet open={pollOpen} onClose={() => setPollOpen(false)} title={t('poll')}>
+        <div className="space-y-2">
+          <input value={pollQ} onChange={(e) => setPollQ(e.target.value)} placeholder={t('pollQuestion')} maxLength={200} className="w-full surface border border-line rounded-2xl px-4 py-3 txt outline-none bg-transparent" />
+          {pollOpts.map((o, i) => (
+            <input key={i} value={o} onChange={(e) => setPollOpts((c) => c.map((x, j) => (j === i ? e.target.value : x)))} placeholder={t('pollOption') + ' ' + (i + 1)} maxLength={80} className="w-full surface border border-line rounded-2xl px-4 py-2.5 txt outline-none bg-transparent" />
+          ))}
+          {pollOpts.length < 6 && <button onClick={() => setPollOpts((c) => [...c, ''])} className="text-sm brand-txt tap py-1">+ {t('pollAdd')}</button>}
+          <label className="flex items-center gap-2 txt text-sm"><input type="checkbox" checked={pollMulti} onChange={(e) => setPollMulti(e.target.checked)} /> {t('pollMulti')}</label>
+          <button onClick={doPoll} disabled={!pollQ.trim() || pollOpts.filter((x) => x.trim()).length < 2} className="w-full brand-bg text-white font-bold rounded-2xl py-3 tap disabled:opacity-40">{t('send')}</button>
+        </div>
+      </Sheet>
+
       <Sheet open={attachOpen} onClose={() => setAttachOpen(false)} title={t('attach')}>
         <div className="grid grid-cols-3 gap-3">
           {[
             { Icon: ImageIcon, label: t('photo'), on: () => imgRef.current && imgRef.current.click() },
             { Icon: FileText, label: t('document'), on: () => fileRef.current && fileRef.current.click() },
             { Icon: MapPin, label: t('location'), on: sendLocation },
+            { Icon: BarChart3, label: t('poll'), on: () => { setAttachOpen(false); setPollOpen(true) } },
           ].map(({ Icon, label, on }) => (
             <button key={label} onClick={on} className="flex flex-col items-center gap-2 p-4 rounded-2xl surface-2 tap">
               <Icon size={22} className="brand-txt" />
@@ -1181,6 +1274,15 @@ export default function ChatRoom() {
           <p className="font-display text-lg font-bold txt mt-2">{display.name}</p>
           <p className="dim text-xs">{statusLine}</p>
           {chat?.description ? <p className="dim text-sm mt-2 text-center">{chat.description}</p> : null}
+        </div>
+
+        <div className="mb-3">
+          <p className="dim text-xs mb-1.5">⏳ {t('disappearing')}</p>
+          <div className="flex gap-1.5 flex-wrap">
+            {[[0, t('off')], [3600, t('d1h')], [86400, t('d1d')], [604800, t('d7d')]].map(([sec, label]) => (
+              <button key={sec} onClick={() => setDisappear(sec)} className={'px-3 py-1.5 rounded-full text-xs tap border ' + ((chat?.disappearAfter || 0) === sec ? 'brand-bg text-white border-transparent' : 'border-line txt')}>{label}</button>
+            ))}
+          </div>
         </div>
 
         {chat?.type === 'dm' && display.otherId && (

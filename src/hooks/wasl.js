@@ -30,6 +30,7 @@ export const C = {
   subs: 'wasl_subs',
   follows: 'wasl_follows',
   inbox: 'wasl_inbox',
+  votes: 'wasl_votes',
 }
 
 /* ───────── app-wide settings (one public row, written by the owner only) ───────── */
@@ -82,6 +83,7 @@ export function preview(msg) {
   if (msg.type === 'audio') return '🎤'
   if (msg.type === 'file') return '📎 ' + (msg.mediaName || '')
   if (msg.type === 'location') return '📍'
+  if (msg.type === 'poll') return '📊 ' + (msg.text || '')
   return msg.text || ''
 }
 
@@ -526,6 +528,9 @@ export async function sendMessage(chat, me, payload = {}) {
     duration: payload.duration || 0,
     lat: payload.lat ?? null,
     lng: payload.lng ?? null,
+    ...(payload.type === 'poll' ? { pollOptions: (payload.pollOptions || []).slice(0, 8).map((x) => String(x).slice(0, 80)), pollMulti: !!payload.pollMulti } : {}),
+    ...(chat.disappearAfter > 0 ? { expiresAt: new Date(Date.now() + chat.disappearAfter * 1000).toISOString() } : {}),
+    ...(payload.preview ? { preview: payload.preview } : {}),
     replyTo: payload.replyTo ? replySnippet(payload.replyTo) : null,
     chatTitle: chat.title || '',
     deletedAt: null,
@@ -789,4 +794,25 @@ export async function followUser(me, targetId) {
 
 export async function unfollowUser(meId, targetId) {
   await db.deleteShared(C.follows, followId(meId, targetId))
+}
+
+
+/* ───────── polls ───────── */
+
+export const voteId = (messageId, userId) => 'v_' + messageId + '_' + userId
+
+/** Cast / change / withdraw my vote. Single-choice polls replace the vote; multi-choice toggles an option. */
+export async function castVote(chat, msg, me, optionIndex, current) {
+  const id = voteId(msg.id, me.id)
+  let next
+  if (msg.pollMulti) {
+    const cur = new Set((current && current.options) || [])
+    if (cur.has(optionIndex)) cur.delete(optionIndex); else cur.add(optionIndex)
+    next = [...cur].sort()
+  } else {
+    next = current && (current.options || [])[0] === optionIndex && (current.options || []).length === 1 ? [] : [optionIndex]
+  }
+  if (!next.length) { await db.deleteShared(C.votes, id); return [] }
+  await db.insertShared(C.votes, { chatId: chat.id, messageId: msg.id, userId: me.id, options: next }, id, { groupId: chat.groupId, visibleTo: 'group' })
+  return next
 }

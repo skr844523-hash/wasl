@@ -209,6 +209,17 @@
           ".read": "auth != null && data.child('userId').val() === auth.uid",
           ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid) || (data.exists() && data.child('userId').val() === auth.uid) || (data.exists() && data.child('from').val() === auth.uid && newData.child('from').val() === auth.uid && newData.child('userId').val() === data.child('userId').val()))"
         }
+      },
+      "wasl_votes": {
+        "$id": {
+          ".read": "auth != null && root.child('groups').child(data.child('_g').val()).child('members').child(auth.uid).exists()",
+          ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid && root.child('groups').child(newData.child('_g').val()).child('members').child(auth.uid).exists()) || (data.exists() && data.child('userId').val() === auth.uid && (!newData.exists() || newData.child('userId').val() === auth.uid)))"
+        },
+        ".read": "auth != null && ((root.child('admins').child(auth.uid).exists() || auth.token.email === 'gfuh0646@gmail.com') || (query.orderByChild === 'chatId' && query.equalTo !== null && root.child('groups').child(root.child('shared').child('wasl_chats').child(query.equalTo).child('_g').val()).child('members').child(auth.uid).exists()))",
+        ".indexOn": [
+          "chatId",
+          "messageId"
+        ]
       }
     }
   }

@@ -70,3 +70,22 @@ export async function sendViaFcm(to, payload) {
     return Number((await res.json()).sent) || 0
   } catch { return 0 }
 }
+
+export const PREVIEW_API = PUSH_API.replace('/push', '/preview')
+export async function fetchLinkPreview(url) {
+  try {
+    const u = fauth.currentUser
+    if (!u) return null
+    const token = await u.getIdToken()
+    const ctl = new AbortController()
+    const t = setTimeout(() => ctl.abort(), 4000)
+    const res = await fetch(PREVIEW_API, {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ url }),
+    })
+    clearTimeout(t)
+    const j = await res.json()
+    return j && j.ok ? { url: j.url, title: j.title || '', description: j.description || '', image: j.image || '', site: j.site || '' } : null
+  } catch { return null }
+}
