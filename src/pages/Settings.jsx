@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ChevronLeft, ChevronRight, Camera, Moon, Sun, Globe, Shield, Bell, HardDrive, Ban,
-  LogOut, Info, FileText, ShieldCheck, UserRound, Loader2, Star, Palette, Bookmark, Check, Send, Eye, Share2,
+  LogOut, Info, FileText, ShieldCheck, UserRound, Loader2, Star, Palette, Bookmark, Check, Send, Eye, Share2, Download,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
+import { App as CapApp } from '@capacitor/app'
+import { checkDetailed, installUpdate, updaterSupported } from '../sdk/updater'
 import { auth } from '../sdk/auth'
 import { db } from '../sdk/db'
 import { files } from '../sdk/files'
@@ -86,6 +88,23 @@ export default function Settings() {
   const [diag, setDiag] = useState(() => pushState())
   const [pushBusy, setPushBusy] = useState(false)
   const fileRef = useRef(null)
+  const [ver, setVer] = useState('')
+  const [upChk, setUpChk] = useState(null)
+  const [upBusy, setUpBusy] = useState(false)
+  const [upPct, setUpPct] = useState(0)
+  useEffect(() => { if (updaterSupported()) CapApp.getInfo().then((i) => setVer(i.version)).catch(() => {}) }, [])
+  const runCheck = async () => {
+    setUpChk({ status: 'checking' })
+    setUpChk(await checkDetailed())
+  }
+  const runInstall = async () => {
+    setUpBusy(true)
+    try {
+      const r = await installUpdate(upChk.update.url, setUpPct)
+      if (r.needsPermission) setUpChk({ ...upChk, note: t('updPerm') })
+    } catch (e) { setUpChk({ ...upChk, note: t('updFailed') + ' ' + String(e && e.message || e) }) }
+    setUpBusy(false)
+  }
 
   const { data: stars } = useLive(C.stars, { limit: 100 })
   const saved = [...(stars || [])].sort((a, b) => String(b.at || '').localeCompare(String(a.at || '')))
@@ -417,6 +436,7 @@ export default function Settings() {
           </div>
 
           <div className={section}>
+            {updaterSupported() && <Row Icon={Download} label={t('checkUpdates')} value={ver} onClick={runCheck} />}
             <Row Icon={Info} label={t('about')} onClick={() => setInfo('about')} />
             <Row Icon={FileText} label={t('terms')} onClick={() => setInfo('terms')} />
             <Row Icon={ShieldCheck} label={t('privacyPolicy')} onClick={() => setInfo('privacy')} />
@@ -427,7 +447,22 @@ export default function Settings() {
             <Row Icon={LogOut} label={t('signOut')} danger onClick={() => auth.signOut()} />
           </div>
 
-          <p className="dim text-[11px] text-center pt-2">{t('brand')} · {t('version')} 1.1</p>
+          <p className="dim text-[11px] text-center pt-2">{t('brand')} · {t('version')} {ver || '1.1'}</p>
+      <Sheet open={!!upChk} onClose={() => !upBusy && setUpChk(null)} title={t('checkUpdates')}>
+        {upChk && (<div className="txt text-sm">
+          <p className="mb-1">{t('currentVer')}: <span dir="ltr" className="font-bold">{upChk.current || ver}</span></p>
+          {upChk.status === 'checking' && <p className="dim">{t('loading')}</p>}
+          {upChk.status === 'current' && <p>{t('upToDate')} (<span dir="ltr">{upChk.latest}</span>)</p>}
+          {upChk.status === 'error' && <p className="dim">{t('updCheckFail')}: <span dir="ltr">{upChk.error}</span></p>}
+          {upChk.status === 'newer' && (<>
+            <p className="mb-2">{t('updBody')} <span dir="ltr" className="font-bold">{upChk.latest}</span></p>
+            {upBusy && <div className="h-2 rounded-full surface-2 overflow-hidden my-3"><div className="h-full brand-bg" style={{ width: upPct + '%' }} /></div>}
+            {upChk.note && <p className="dim my-2">{upChk.note}</p>}
+            <button onClick={runInstall} disabled={upBusy} className="w-full brand-bg text-white font-bold rounded-2xl py-3 tap">{t('updNow')}</button>
+          </>)}
+          {upChk.status !== 'checking' && !upBusy && <button onClick={runCheck} className="w-full mt-3 rounded-2xl border border-line txt py-3 tap">{t('checkAgain')}</button>}
+        </div>)}
+      </Sheet>
         </div>
       </div>
 

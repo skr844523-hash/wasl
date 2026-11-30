@@ -16,20 +16,53 @@ export function isNewer(remote, local) {
   return false
 }
 
-// -> { version, url, notes } when a newer release exists, else null. Never throws.
-export async function checkForUpdate() {
+const SOURCES = [
+  'https://api.github.com/repos/skr844523-hash/wasl/releases/latest',
+  'https://api.github.com/repos/skr844523-hash/wasl/releases?per_page=5',
+]
+
+async function getJson(url) {
+  const ctl = new AbortController()
+  const t = setTimeout(() => ctl.abort(), 12000)
   try {
-    if (!updaterSupported()) return null
-    const info = await App.getInfo()
-    const res = await fetch(LATEST, { headers: { Accept: 'application/vnd.github+json' } })
-    if (!res.ok) return null
-    const rel = await res.json()
-    const asset = (rel.assets || []).find((x) => /\.apk$/i.test(x.name))
-    if (!asset || !isNewer(rel.tag_name, info.version)) return null
-    return { version: String(rel.tag_name).replace(/^v/i, ''), url: asset.browser_download_url, notes: rel.body || '', current: info.version }
-  } catch {
-    return null
+    const res = await fetch(url + (url.includes('?') ? '&' : '?') + 't=' + Date.now(), { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: ctl.signal })
+    if (!res.ok) throw new Error('HTTP ' + res.status)
+    return await res.json()
+  } finally { clearTimeout(t) }
+}
+
+// -> { status: 'newer'|'current'|'error', current, latest, update?, error? }. Never throws.
+export async function checkDetailed() {
+  let current = ''
+  try {
+    if (!updaterSupported()) return { status: 'error', current, error: 'not-native' }
+    current = (await App.getInfo()).version
+  } catch (e) { return { status: 'error', current, error: String(e && e.message || e) } }
+  let lastErr = ''
+  for (const src of SOURCES) {
+    try {
+      const data = await getJson(src)
+      const list = (Array.isArray(data) ? data : [data]).filter((r) => r && !r.draft && !r.prerelease)
+      let best = null
+      for (const rel of list) {
+        const asset = (rel.assets || []).find((x) => /\.apk$/i.test(x.name))
+        if (asset && (!best || isNewer(rel.tag_name, best.tag_name))) best = { ...rel, asset }
+      }
+      if (!best) { lastErr = 'no-release'; continue }
+      const latest = String(best.tag_name).replace(/^v/i, '')
+      if (isNewer(best.tag_name, current)) {
+        return { status: 'newer', current, latest, update: { version: latest, url: best.asset.browser_download_url, notes: best.body || '', current } }
+      }
+      return { status: 'current', current, latest }
+    } catch (e) { lastErr = String(e && e.message || e) }
   }
+  return { status: 'error', current, error: lastErr }
+}
+
+// -> update info when a newer release exists, else null. Never throws.
+export async function checkForUpdate() {
+  const r = await checkDetailed()
+  return r.status === 'newer' ? r.update : null
 }
 
 export async function installUpdate(url, onProgress) {

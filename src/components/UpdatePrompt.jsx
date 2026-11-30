@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import Sheet from './Sheet'
 import { useI18n } from '../hooks/ui'
+import { App as CapApp } from '@capacitor/app'
 import { checkForUpdate, installUpdate } from '../sdk/updater'
 
 export default function UpdatePrompt() {
@@ -13,11 +14,18 @@ export default function UpdatePrompt() {
 
   useEffect(() => {
     let alive = true
-    const id = setTimeout(async () => {
-      const u = await checkForUpdate()
-      if (alive && u) setUpd(u)
-    }, 3000)
-    return () => { alive = false; clearTimeout(id) }
+    let last = 0
+    const run = async () => {
+      if (Date.now() - last < 60000) return
+      last = Date.now()
+      let u = await checkForUpdate()
+      if (!u) { await new Promise((r) => setTimeout(r, 4000)); u = await checkForUpdate() }
+      if (alive && u) setUpd((cur) => cur || u)
+    }
+    const id = setTimeout(run, 2000)
+    let sub
+    try { CapApp.addListener('resume', run).then((h) => { sub = h }).catch(() => {}) } catch { /* ignore */ }
+    return () => { alive = false; clearTimeout(id); try { sub && sub.remove() } catch { /* ignore */ } }
   }, [])
 
   if (!upd) return null
