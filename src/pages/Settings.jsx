@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   ChevronLeft, ChevronRight, Camera, Moon, Sun, Globe, Shield, Bell, HardDrive, Ban,
-  LogOut, Info, FileText, ShieldCheck, UserRound, Loader2, Star, Palette, Bookmark, Check, Send, Eye,
+  LogOut, Info, FileText, ShieldCheck, UserRound, Loader2, Star, Palette, Bookmark, Check, Send, Eye, Share2,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
@@ -12,6 +12,7 @@ import { files } from '../sdk/files'
 import { useLive } from '../sdk/useLive'
 import { useI18n, useTheme } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
+import { shareInvite } from '../hooks/invite'
 import { C, privacyOf, safe, updateProfile, uploadMedia } from '../hooks/wasl'
 import { enablePush, notifyPrefOf, pushState, sendTestPush } from '../hooks/notify'
 
@@ -409,6 +410,10 @@ export default function Settings() {
                 onClick={() => setInfo('storage')}
               />
             </div>
+          </div>
+
+          <div className={section}>
+            <Row Icon={Share2} label={t('inviteFriends')} onClick={() => shareInvite(lang, profile && profile.username)} />
           </div>
 
           <div className={section}>

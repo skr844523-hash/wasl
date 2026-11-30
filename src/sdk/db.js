@@ -128,7 +128,8 @@ async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
     return { id: key, ...(snap.val() || {}) }
   }
   const body = clean({ ...data, ...meta })
-  const exists = (await get(rowRef)).val()
+  let exists = null
+  try { exists = (await get(rowRef)).val() } catch { /* rules deny reads of rows that do not exist yet */ }
   await set(rowRef, { ...(body || {}), _cr: (exists && exists._cr) || uid(), createdAt: (exists && exists.createdAt) || now, updatedAt: now })
   const snap = await get(rowRef)
   return { id: key, ...(snap.val() || {}) }

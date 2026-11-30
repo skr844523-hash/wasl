@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Check, X, Camera } from 'lucide-react'
+import { Search, Check, X, Camera, Share2 } from 'lucide-react'
+import { shareInvite } from '../hooks/invite'
 import Avatar from './Avatar'
 import Sheet from './Sheet'
 import { db } from '../sdk/db'
@@ -72,7 +73,8 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
 }
 
 export function NewChatSheet({ open, onClose }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
+  const [note, setNote] = useState('')
   const { user, profile } = useSession()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
@@ -101,6 +103,14 @@ export function NewChatSheet({ open, onClose }) {
   return (
     <Sheet open={open} onClose={onClose} title={t('newChat')}>
       <PersonSearch onPick={start} />
+      <button
+        type="button"
+        onClick={async () => { const r = await shareInvite(lang, profile && profile.username); if (r === 'copied') setErr(''); if (r === 'copied') setNote(t('inviteCopied')) }}
+        className="w-full mt-4 flex items-center justify-center gap-2 rounded-2xl border border-line py-3 txt"
+      >
+        <Share2 size={18} /> {t('inviteFriends')}
+      </button>
+      {note && <p className="text-center dim text-sm mt-2">{note}</p>}
       {busy && <p className="text-center dim text-sm mt-3">{t('loading')}</p>}
       {err && <p className="text-center text-red-400 text-sm mt-3">{err}</p>}
     </Sheet>
