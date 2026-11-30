@@ -1,4 +1,4 @@
-import { db } from '../sdk/db'
+import { db, ensureChatIndexed } from '../sdk/db'
 import { social } from '../sdk/social'
 import { storage } from '../sdk/storage'
 import { useLiveShared } from '../sdk/useLive'
@@ -275,7 +275,7 @@ export async function openDm(me, other, { approved = false } = {}) {
   const otherId = other.userId || other.id
   const id = dmId(me.id, otherId)
   const existing = await safe(db.getShared(C.chats, id))
-  if (existing) return existing
+  if (existing) { ensureChatIndexed(id); return existing }
   if (!approved) await assertCanMessage(me.id, otherId)
   const group = await social.createGroup({ name: 'WASL', closed: true })
   const invited = await safe(social.inviteToGroup(group.id, otherId), null)

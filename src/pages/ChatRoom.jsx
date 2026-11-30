@@ -9,7 +9,7 @@ import {
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { PersonSearch } from '../components/Compose'
-import { db } from '../sdk/db'
+import { db, ensureChatIndexed } from '../sdk/db'
 import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
@@ -300,6 +300,7 @@ export default function ChatRoom() {
   const { data: myStars } = useLive(C.stars, { limit: 200 })
   const { data: allChats } = useLiveShared(C.chats, { order: '-lastMessageAt', limit: 60 })
   const { peers, typingPeers, setTyping } = useChatPresence(id, me)
+  useEffect(() => { if (id) ensureChatIndexed(id) }, [id])
 
   const pinned = (pins || [])[0] || null
   const liveChat = (allChats || []).find((c) => c.id === id) || null

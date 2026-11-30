@@ -147,9 +147,26 @@ async function readAll(root, filters, options = {}) {
 // A chat row lists who is in it. Each member also gets an entry in shared/wasl_chatidx/{uid}/{chatId},
 // the only list the security rules let a person read, so "my chats" is that list plus one read per chat.
 async function indexChatMembers(chatId, members) {
-  const patch = {}
-  for (const m of members || []) if (m) patch[m + '/' + chatId] = true
-  if (Object.keys(patch).length) await update(ref(rtdb, 'shared/wasl_chatidx'), patch)
+  // my own entry first and on its own: a refused entry for someone else must never hide the chat from me
+  const me = uid()
+  const others = (members || []).filter((m) => m && m !== me)
+  if (me && (members || []).includes(me)) { try { await set(ref(rtdb, 'shared/wasl_chatidx/' + me + '/' + chatId), true) } catch { /* retried on open */ } }
+  if (others.length) {
+    const patch = {}
+    for (const m of others) patch[m + '/' + chatId] = true
+    try { await update(ref(rtdb, 'shared/wasl_chatidx'), patch) } catch {
+      for (const m of others) { try { await set(ref(rtdb, 'shared/wasl_chatidx/' + m + '/' + chatId), true) } catch { /* their own app heals it */ } }
+    }
+  }
+}
+
+// Self-heal: every time a chat is opened, make sure it is in MY list (older chats had no entry).
+export async function ensureChatIndexed(chatId) {
+  try {
+    if (!uid() || !chatId) return
+    const r = ref(rtdb, 'shared/wasl_chatidx/' + uid() + '/' + chatId)
+    if (!(await get(r)).val()) await set(r, true)
+  } catch { /* ignore */ }
 }
 
 async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
