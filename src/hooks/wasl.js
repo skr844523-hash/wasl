@@ -767,7 +767,7 @@ export function lastSeenLabel(iso, lang, t) {
   if (!iso) return t('offline')
   const diff = Date.now() - new Date(iso).getTime()
   const locale = lang === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB'
-  if (diff < 60 * 1000) return t('online')
+  if (diff < 60 * 1000) return t('lastSeen') + ' · ' + (lang === 'ar' ? 'الآن' : 'just now')
   if (diff < 3600 * 1000) return t('lastSeen') + ' · ' + Math.round(diff / 60000) + (lang === 'ar' ? ' د' : 'm')
   if (diff < 86400 * 1000) return t('lastSeen') + ' · ' + Math.round(diff / 3600000) + (lang === 'ar' ? ' س' : 'h')
   return t('lastSeen') + ' · ' + new Date(iso).toLocaleDateString(locale, { day: '2-digit', month: '2-digit' })

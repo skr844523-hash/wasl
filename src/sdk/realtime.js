@@ -109,8 +109,16 @@ export const onNotify = (fn) => { notifyListeners.add(fn); return () => notifyLi
 export const onStatus = (fn) => { statusListeners.add(fn); fn(connected); watchConnection(); return () => statusListeners.delete(fn) }
 export const isConnected = () => connected
 
+const FRESH_MS = 75 * 1000   // a presence entry without a heartbeat for this long is not "online"
+const BEAT_MS = 25 * 1000
+
 export const realtime = {
-  /** Join a presence room. info is shared with everyone in the room (who is online, who is typing). */
+  /**
+   * Join a presence room. info is shared with everyone in the room (who is online, who is typing).
+   * The entry is (re)written whenever the connection is (re)established, removed by the server the
+   * moment the socket drops, removed by us as soon as the app goes to the background, kept fresh by
+   * a heartbeat, and ignored by readers when the heartbeat stops.
+   */
   presence(room, info = {}) {
     const me = uid()
     watchConnection()
@@ -118,29 +126,57 @@ export const realtime = {
     const myRef = me ? ref(rtdb, 'presence/' + room + '/' + me) : null
     const roomRef = ref(rtdb, 'presence/' + room)
     let dead = false
+    let paused = false
+    let connUnsub = null
+    let beat = null
+    let last = {}
+    let cur = { ...info }
 
-    if (myRef) {
-      set(myRef, { ...info, uid: me, at: Date.now() }).catch(() => {})
+    const emit = () => {
+      if (dead) return
+      const cutoff = Date.now() - FRESH_MS
+      const users = Object.values(last).filter((u) => u && u.at && u.at > cutoff)
+      for (const cb of listeners) { try { cb(users) } catch { /* ignore */ } }
+    }
+    const announce = () => {
+      if (!myRef || dead || paused) return
+      set(myRef, { ...cur, uid: me, at: Date.now() }).catch(() => {})
       onDisconnect(myRef).remove().catch(() => {})
     }
-    const unsub = onValue(roomRef, (snap) => {
-      if (dead) return
-      const v = snap.val() || {}
-      // fresh entries only: a leftover older than 3h is stale, not present
-      const cutoff = Date.now() - 3 * 3600 * 1000
-      const users = Object.values(v).filter((u) => u && (!u.at || u.at > cutoff))
-      for (const cb of listeners) { try { cb(users) } catch { /* ignore */ } }
-    }, () => {})
+
+    if (myRef) {
+      connUnsub = onValue(ref(rtdb, '.info/connected'), (snap) => { if (snap.val()) announce() })
+      beat = setInterval(() => {
+        if (dead || paused) return
+        if (myRef) update(myRef, { at: Date.now() }).catch(() => {})
+        emit()
+      }, BEAT_MS)
+    }
+    const unsub = onValue(roomRef, (snap) => { last = snap.val() || {}; emit() }, () => {})
 
     return {
       onSync(cb) { listeners.add(cb); return () => listeners.delete(cb) },
       updateInfo(next) {
-        if (myRef) update(myRef, { ...next, uid: me, at: Date.now() }).catch(() => {})
+        cur = { ...cur, ...next }
+        if (myRef && !paused) update(myRef, { ...next, uid: me, at: Date.now() }).catch(() => {})
+      },
+      /** app went to the background: leave right away instead of waiting for the socket to time out */
+      pause() {
+        if (paused || dead) return
+        paused = true
+        if (myRef) { try { onDisconnect(myRef).cancel() } catch { /* ignore */ } remove(myRef).catch(() => {}) }
+      },
+      resume() {
+        if (!paused || dead) return
+        paused = false
+        announce()
       },
       leave() {
         dead = true
         listeners.clear()
         try { unsub() } catch { /* ignore */ }
+        try { connUnsub && connUnsub() } catch { /* ignore */ }
+        if (beat) clearInterval(beat)
         if (myRef) {
           try { onDisconnect(myRef).cancel() } catch { /* ignore */ }
           remove(myRef).catch(() => {})

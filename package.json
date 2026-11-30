@@ -22,7 +22,6 @@
     "@vitejs/plugin-react": "^4.2.0",
     "autoprefixer": "^10.4.16",
     "firebase": "^11.10.0",
-    "firebase-admin": "^14.5.1",
     "lucide-react": "^0.563.0",
     "postcss": "^8.4.32",
     "qrcode.react": "^4.2.0",

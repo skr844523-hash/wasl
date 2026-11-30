@@ -7,7 +7,8 @@ import { db } from '../sdk/db'
 import { useI18n } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import { C, dmErrorText, openDm, safe, updateProfile, privacyOf } from '../hooks/wasl'
-import { askContactsPermission, hashPhone, phonebookSupported, readPhoneContacts } from '../hooks/phonebook'
+import { Browser } from '@capacitor/browser'
+import { askContactsPermission, hashPhone, phonebookSupported, readPhoneContacts, rememberCountryCode, toInternational } from '../hooks/phonebook'
 import { inviteText, shareInvite } from '../hooks/invite'
 
 export default function PhoneContacts() {
@@ -21,6 +22,7 @@ export default function PhoneContacts() {
   const [rows, setRows] = useState(null) // { onApp: [{contact, profile}], others: [contact] }
   const [q, setQ] = useState('')
   const [opening, setOpening] = useState('')
+  const [inv, setInv] = useState(null)
 
   if (!phonebookSupported()) return null
 
@@ -33,6 +35,7 @@ export default function PhoneContacts() {
       if (phone.trim()) {
         const h = await hashPhone(phone)
         if (!h) { setErr(t('pcBadPhone')); return }
+        rememberCountryCode(phone)
         await updateProfile(user.id, { phoneHash: h })
         if (refreshProfile) await safe(refreshProfile(), null)
       }
@@ -76,9 +79,18 @@ export default function PhoneContacts() {
     }
   }
 
-  const invite = (c) => {
-    // opens the SMS app with the invite text; the user still presses send
-    window.location.href = 'sms:' + String(c.phone).replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(inviteText(lang, profile && profile.username))
+  const invite = (c) => setInv(c)
+  const sendInvite = async (how) => {
+    const c = inv
+    if (!c) return
+    const num = toInternational(c.phone)
+    const text = inviteText(lang, profile && profile.username)
+    setInv(null)
+    if (how === 'wa') {
+      try { await Browser.open({ url: 'https://wa.me/' + num + '?text=' + encodeURIComponent(text) }) } catch { window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(text), '_blank') }
+    } else {
+      window.location.href = 'sms:+' + num + '?body=' + encodeURIComponent(text)
+    }
   }
 
   const term = q.trim().toLowerCase()
@@ -143,6 +155,16 @@ export default function PhoneContacts() {
           <button onClick={() => shareInvite(lang, profile && profile.username)} className="w-full mt-3 text-sm brand-txt tap py-2">{t('inviteFriends')}</button>
         </div>
       )}
+
+      <Sheet open={!!inv} onClose={() => setInv(null)} title={t('pcInviteVia')}>
+        {inv && (
+          <div className="space-y-2">
+            <p className="txt text-sm"><span className="font-semibold">{inv.name}</span> <span className="dim" dir="ltr">+{toInternational(inv.phone)}</span></p>
+            <button onClick={() => sendInvite('wa')} className="w-full brand-bg text-white font-bold rounded-2xl py-3 tap">WhatsApp</button>
+            <button onClick={() => sendInvite('sms')} className="w-full rounded-2xl border border-line txt py-3 tap">SMS</button>
+          </div>
+        )}
+      </Sheet>
 
       <Sheet open={open} onClose={() => setOpen(false)} title={t('pcTitle')}>
         <div className="space-y-3">
