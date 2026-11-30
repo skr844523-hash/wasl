@@ -34,7 +34,7 @@ export default function Avatar({ name, url, size = 46, online, ring, className =
         className={
           'w-full h-full rounded-full overflow-hidden flex items-center justify-center bg-gradient-to-br ' +
           grad +
-          (ring ? ' ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--bg)]' : '')
+          (ring === 'seen' ? ' ring-2 ring-neutral-500/60 ring-offset-2 ring-offset-[var(--bg)]' : ring ? ' ring-2 ring-[var(--brand)] ring-offset-2 ring-offset-[var(--bg)]' : '')
         }
         style={box}
       >

@@ -35,6 +35,7 @@ export const C = {
   votes: 'wasl_votes',
   roles: 'wasl_roles',
   verified: 'wasl_verified',
+  audit: 'wasl_audit',
 }
 
 /* ───────── app-wide settings (one public row, written by the owner only) ───────── */
@@ -191,6 +192,11 @@ export async function applyOwnerBrand(userId) {
   await db.updateShared(C.profiles, userId, { displayName: 'WASL', username: 'wasl', brandApplied: true })
   await db.upsertShared(C.verified, { userId }, userId, { groupId: undefined, visibleTo: 'public' })
   return { ok: true }
+}
+
+/* every sensitive staff action leaves a record only the owner can read */
+export async function logAudit(actorId, action, targetId, note) {
+  try { await db.insertShared(C.audit, { actorId, action, targetId: targetId || '', note: note || '', at: new Date().toISOString() }) } catch (e) { /* the action itself already happened */ }
 }
 
 export async function updateProfile(userId, patch) {

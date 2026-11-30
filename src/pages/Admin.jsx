@@ -13,7 +13,7 @@ import { useI18n } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import { useRoles, POWERS, ROLE_PRESETS } from '../hooks/roles'
 import Verified from '../components/Verified'
-import { searchPeople } from '../hooks/wasl'
+import { searchPeople, logAudit } from '../hooks/wasl'
 import { C, MODERATION_SCOPE, safe, saveAppSettings, useAppSettings } from '../hooks/wasl'
 import { AI_MODEL, aiErrorKey, aiCheck } from '../hooks/gemini'
 import { getAiKey, setAiKey } from '../sdk/http'
@@ -67,6 +67,7 @@ export default function Admin() {
 
   const settings = useAppSettings()
 
+  const { data: auditRows } = useLiveShared(C.audit, { order: '-at', limit: 30, enabled: isOwner })
   const { data: reports, loading: reportsLoading } = useLiveShared(C.reports, { order: '-createdAt', limit: 100 })
   const { data: profiles } = useLiveShared(C.profiles, { order: '-createdAt', limit: 200 })
   const { data: moderation } = useLiveShared(C.moderation, { limit: 200 })
@@ -112,7 +113,10 @@ export default function Admin() {
     return (moderation || []).find((m) => m.userId === userId)?.status || 'active'
   }
 
+  const sure = (key) => (typeof window === 'undefined' ? true : window.confirm(t(key)))
+
   const setStatus = async (userId, status) => {
+    if (!sure(status === 'active' ? 'confirmReinstate' : 'confirmSuspend')) return
     try {
       await db.upsertShared(
         C.moderation,
@@ -123,6 +127,7 @@ export default function Admin() {
       // the verdict is written onto the person's own public profile row: that is
       // the copy every device reads, so the ban actually takes effect there.
       const applied = await safe(db.updateShared(C.profiles, userId, { suspended: status !== 'active' }), null)
+      if (applied) logAudit(user.id, status === 'active' ? 'reinstate' : 'suspend', userId)
       notify(applied ? t('saved') : t('error'))
     } catch (e) {
       notify(t('error'))
@@ -130,7 +135,9 @@ export default function Admin() {
   }
 
   const toggleVerified = async (userId) => {
+    if (!sure(verified.has(userId) ? 'confirmUnverify' : 'confirmVerify')) return
     try {
+      logAudit(user.id, verified.has(userId) ? 'unverify' : 'verify', userId)
       if (verified.has(userId)) await db.deleteShared(C.verified, userId)
       else await db.upsertShared(C.verified, { userId, by: user.id }, userId, { visibleTo: 'public' })
       notify(t('saved'))
@@ -138,19 +145,23 @@ export default function Admin() {
   }
 
   const deleteReported = async (r) => {
+    if (!sure('confirmDeleteMsg')) return
+    logAudit(user.id, 'delete_message', r.targetId)
     const ok = await safe(db.updateShared(C.messages, r.targetId, { deletedAt: new Date().toISOString(), text: '', mediaUrl: '', mediaName: '' }), null)
     if (ok) await safe(db.updateShared(C.reports, r.id, { status: 'resolved', decidedAt: new Date().toISOString(), decidedBy: user.id }), null)
     notify(ok ? t('saved') : t('error'))
   }
 
   const setRole = async (userId, role, powers) => {
+    if (!sure('confirmRole')) return
     try {
+      logAudit(user.id, 'set_role:' + role + ':' + powers.join(','), userId)
       const map = {}; POWERS.forEach((p) => { map[p] = powers.includes(p) })
       await db.upsertShared(C.roles, { userId, role, powers: map, by: user.id, at: new Date().toISOString() }, userId, { visibleTo: 'public' })
       notify(t('saved'))
     } catch (e) { notify(t('error')) }
   }
-  const removeRole = async (userId) => { try { await db.deleteShared(C.roles, userId); notify(t('saved')) } catch (e) { notify(t('error')) } }
+  const removeRole = async (userId) => { if (!sure('confirmRemoveRole')) return; logAudit(user.id, 'remove_role', userId); try { await db.deleteShared(C.roles, userId); notify(t('saved')) } catch (e) { notify(t('error')) } }
 
   useEffect(() => {
     const allowed = [has('reports') && 'reports', (has('suspend') || has('verify')) && 'users', isOwner && 'roles', isOwner && 'push', isOwner && 'ai'].filter(Boolean)
@@ -489,6 +500,15 @@ export default function Admin() {
                 return <RoleCard key={'s' + p.userId} p={p} cur={r} onSet={setRole} onRemove={removeRole} t={t} />
               })}
               {!Object.values(roles).length && <p className="dim text-sm">{t('noStaff')}</p>}
+              <p className="txt font-bold pt-3">{t('auditLog')}</p>
+              {!(auditRows || []).length && <p className="dim text-sm">{t('auditEmpty')}</p>}
+              {(auditRows || []).map((a) => {
+                const who = (profiles || []).find((x) => x.userId === a.actorId)
+                const tgt = (profiles || []).find((x) => x.userId === a.targetId)
+                return (
+                  <p key={a.id} className="dim text-[11px]" dir="ltr">{String(a.at || '').slice(5, 16).replace('T', ' ')} · {who ? who.displayName : String(a.actorId).slice(-5)} · {a.action}{tgt ? ' → ' + tgt.displayName : a.targetId ? ' → ' + String(a.targetId).slice(-6) : ''}</p>
+                )
+              })}
             </div>
           ) : tab === 'reports' ? (
             <div>

@@ -102,6 +102,23 @@ export default function Stories() {
     ? likesOf(currentStory.id).find((l) => l.userId === user.id)
     : null
   const viewCount = (storyId) => viewersOf(storyId).length
+  // like WhatsApp: the viewer is immersive, so the system clock and battery never clash with the story
+  useEffect(() => {
+    if (!viewer) return undefined
+    let StatusBar = null
+    let native = false
+    ;(async () => {
+      try {
+        const { Capacitor } = await import('@capacitor/core')
+        native = Capacitor.isNativePlatform()
+        if (!native) return
+        ;({ StatusBar } = await import('@capacitor/status-bar'))
+        await StatusBar.hide()
+      } catch (e) { /* not native */ }
+    })()
+    return () => { try { if (StatusBar) StatusBar.show() } catch (e) { /* ignore */ } }
+  }, [!!viewer])
+
   const seenByMe = (storyId) => viewersOf(storyId).some((v) => v.userId === user.id)
 
   const notify = (m) => { setToast(m); setTimeout(() => setToast(''), 1800) }
@@ -484,7 +501,7 @@ export default function Stories() {
       {/* ───── viewer ───── */}
       {viewer && currentStory && activeGroup && (
         <div className="fixed inset-0 z-50 bg-black flex flex-col" style={{ height: 'var(--visual-height, 100dvh)' }}>
-          <div className="flex gap-1 p-2 shrink-0">
+          <div className="flex gap-1 p-2 shrink-0" style={{ paddingTop: 'calc(max(var(--sat), 14px) + 0.5rem)' }}>
             {activeGroup.items.map((s, i) => (
               <span key={s.id} className="flex-1 h-[3px] rounded-full overflow-hidden bg-white/25">
                 <span

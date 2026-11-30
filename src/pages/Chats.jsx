@@ -118,6 +118,7 @@ export default function Chats() {
   }, [loading, (chats || []).length])
   const { data: reads } = useLiveShared(C.reads, { filters: { userId: user.id } })
   const { data: stories } = useLiveShared(C.stories, { order: '-createdAt', limit: 40 })
+  const { data: storyViewRows } = useLiveShared(C.storyViews, { limit: 600 })
   const { data: channels } = useLiveShared(C.channels, { order: '-subscribers', limit: 80 })
   const { data: subs } = useLive(C.subs, { limit: 200 })
   const { data: requestRows } = useLiveShared(C.requests, { limit: 40 })
@@ -301,8 +302,15 @@ export default function Chats() {
       seen.add(s.userId)
       out.push(s)
     }
-    return out.slice(0, 12)
-  }, [stories, user.id, prefs.prefs.storyMuted])
+    const mySeen = new Set((storyViewRows || []).filter((v) => v.userId === user.id).map((v) => v.storyId))
+    const unseenBy = {}
+    for (const s of stories || []) {
+      if (s.expiresAt && new Date(s.expiresAt).getTime() < now) continue
+      if (!mySeen.has(s.id)) unseenBy[s.userId] = true
+    }
+    const marked = out.map((s) => ({ ...s, _unseen: !!unseenBy[s.userId] }))
+    return [...marked.filter((s) => s._unseen), ...marked.filter((s) => !s._unseen)].slice(0, 12)
+  }, [stories, storyViewRows, user.id, prefs.prefs.storyMuted])
 
   /* A long press opens the row menu — and the click that may follow the release must
      NOT also open the conversation (which would throw the menu away instantly). */
@@ -468,7 +476,7 @@ export default function Chats() {
                 </button>
                 {liveStories.map((s) => (
                   <button key={s.userId} onClick={() => nav('/stories?u=' + s.userId)} className="flex flex-col items-center gap-1.5 shrink-0 tap">
-                    <Avatar name={s.userName} url={s.userAvatar} size={56} ring />
+                    <Avatar name={s.userName} url={s.userAvatar} size={56} ring={s._unseen ? true : 'seen'} />
                     <span className="text-[10px] dim w-16 truncate text-center">{s.userName}</span>
                   </button>
                 ))}
