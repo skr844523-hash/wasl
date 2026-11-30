@@ -182,6 +182,28 @@ await login('A')
 await t('A ends and removes call + ICE', async () => { await rupdate(rref(rtdb, 'calls/' + cid), { state: 'ended' }); await rset(rref(rtdb, 'callice/' + cid), null); await rset(rref(rtdb, 'calls/' + cid), null); let gone = false; try { const sn = await rget(rref(rtdb, 'calls/' + cid)); gone = !sn.exists() } catch { gone = true }; if (!gone) throw new Error('left') })
 await t('call log message type stored', async () => { const x = await W.sendMessage(chat, me.A, { type: 'call', text: '', call: { kind: 'audio', status: 'done', secs: 75 } }); if (W.preview(x) !== '📞') throw new Error(W.preview(x)) })
 
+// ---- private channels + contact index
+await login('A')
+let pch
+await t('A creates a PRIVATE channel', async () => { pch = await W.createChannel(me.A, { name: 'secret club', handle: 'sc' + s, description: '', isPublic: false }) })
+await t('A (owner) lists his private channel', async () => { const r = await db.selectShared(W.C.channels, {}, {}); if (!r.find((c) => c.id === pch.id)) throw new Error('missing; got ' + r.length) })
+await login('B')
+await t('B does not see the private channel in lists', async () => { const r = await db.selectShared(W.C.channels, {}, {}); if (r.find((c) => c.id === pch.id)) throw new Error('leaked') })
+await login('A')
+await t('A adds B as contact (writes index)', async () => { await W.addContact(me.B.id, 'bob') })
+await login('B')
+await t('B can verify A has him as a contact', async () => { if (!(await W.isContactOf(me.A.id, me.B.id))) throw new Error('false') })
+await t('B is not a contact of C-side check is false', async () => { if (await W.isContactOf(me.C.id, me.B.id)) throw new Error('true') })
+await login('C')
+await expectDenied('C cannot read A contact index entry for B', async () => { const sn = await rget(rref(rtdb, 'contactidx/' + me.A.id + '/' + me.B.id)); if (!sn.exists()) throw new Error('hidden') })
+await expectDenied('C cannot list A contacts index', async () => { const sn = await rget(rref(rtdb, 'contactidx/' + me.A.id)); if (!sn.exists()) throw new Error('hidden') })
+await login('B')
+await expectDenied('B cannot forge an index entry for A', () => rset(rref(rtdb, 'contactidx/' + me.A.id + '/' + me.C.id), true))
+await login('A')
+await t('A removes contact -> index cleared', async () => { await W.removeContact(me.B.id); await new Promise((r) => setTimeout(r, 300)) })
+await login('B')
+await t('B no longer sees contact entry', async () => { if (await W.isContactOf(me.A.id, me.B.id)) throw new Error('still') })
+
 // ---- reports + admin
 await login('B')
 await t('B submits report', async () => { await W.submitReport(me.B, { targetType: 'user', targetId: me.C.id, targetName: 'carol', reason: 'spam' }) })

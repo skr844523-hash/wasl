@@ -3,7 +3,7 @@ import { showLocal } from '../sdk/push'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { auth } from '../sdk/auth'
 import { db } from '../sdk/db'
-import { C, ensureProfile, safe, touchLastSeen } from './wasl'
+import { C, ensureProfile, safe, syncContactIndex, touchLastSeen } from './wasl'
 
 const SessionCtx = createContext(null)
 const PrefsCtx = createContext(null)
@@ -42,6 +42,8 @@ export function SessionProvider({ children }) {
     if (!user) return
     initFcm((u) => { location.hash = String(u).replace(/^#/, '') }, showLocal)
   }, [user && user.id])
+
+  useEffect(() => { if (user) syncContactIndex(user.id) }, [user && user.id])
 
   // keep "last seen" honest: written from a live session, never invented
   useEffect(() => {

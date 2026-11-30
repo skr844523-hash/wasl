@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import Chart from '../components/Chart'
+import { rtdb, fauth } from '../sdk/firebase'
 import { db } from '../sdk/db'
 import { useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
@@ -79,10 +80,17 @@ export default function Admin() {
     if (!isOwner) { nav('/chats'); return }
     let alive = true
     ;(async () => {
+      // shallow=true returns only the keys, so counting does not download every message
+      const shallow = async (coll) => {
+        const tok = await fauth.currentUser.getIdToken()
+        const r = await fetch(rtdb.app.options.databaseURL + '/shared/' + coll + '.json?shallow=true&auth=' + tok)
+        if (!r.ok) throw new Error('count')
+        return Object.keys((await r.json()) || {}).length
+      }
       const [u, m, c] = await Promise.all([
-        safe(db.countShared(C.profiles), 0),
-        safe(db.countShared(C.messages), 0),
-        safe(db.countShared(C.chats), 0),
+        safe(shallow(C.profiles), 0),
+        safe(shallow(C.messages), 0),
+        safe(shallow(C.chats), 0),
       ])
       if (alive) setStats({ users: u || 0, messages: m || 0, chats: c || 0 })
       const byMonth = await safe(db.groupByShared(C.profiles, { month: 'createdAt' }, { limit: 12 }), [])

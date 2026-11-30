@@ -48,13 +48,26 @@ export default function Discover() {
 
   const subscribedIds = useMemo(() => new Set((subs || []).map((s) => s.channelId)), [subs])
 
+  /* private channels I subscribed to are not in the public list: fetch them by id */
+  const [extra, setExtra] = useState([])
+  useEffect(() => {
+    let alive = true
+    const have = new Set((channels || []).map((c) => c.id))
+    const need = [...subscribedIds].filter((id) => id && !have.has(id))
+    if (!need.length) { setExtra([]); return undefined }
+    Promise.all(need.slice(0, 40).map((id) => db.getShared(C.channels, id).catch(() => null))).then((rows) => { if (alive) setExtra(rows.filter(Boolean)) })
+    return () => { alive = false }
+  }, [channels, subscribedIds])
+
   const visible = useMemo(() => {
     const term = q.trim().toLowerCase()
-    return (channels || [])
+    const byId = new Map()
+    for (const c of [...(channels || []), ...extra]) byId.set(c.id, c)
+    return [...byId.values()]
       .filter((c) => c.isPublic || c.ownerId === user.id || subscribedIds.has(c.id))
       .filter((c) => !term || String(c.title || '').toLowerCase().includes(term) || String(c.handle || '').toLowerCase().includes(term))
       .sort((a, b) => (b.subscribers || 0) - (a.subscribers || 0))
-  }, [channels, q, subscribedIds, user.id])
+  }, [channels, extra, q, subscribedIds, user.id])
 
   const mine = visible.filter((c) => c.ownerId === user.id || subscribedIds.has(c.id))
   const publicOnes = visible.filter((c) => c.ownerId !== user.id && !subscribedIds.has(c.id))

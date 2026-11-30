@@ -155,7 +155,7 @@ function PollBody({ m, mine, votes, meId, onVote, t }) {
 }
 
 function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead, onAction, translation, t, lang }) {
-  const myReacts = reactions.filter((r) => r.messageId === m.id)
+  const myReacts = m.deletedAt ? [] : reactions.filter((r) => r.messageId === m.id)
   const pressRef = useRef(null)
   /* On a phone a right-click does not exist: a long press is the only way into the
      message menu (reply / forward / star / pin / translate / delete / report). */
@@ -259,7 +259,7 @@ function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead
           ) : null}
 
           <div className={'flex items-center gap-1 justify-end mt-0.5 ' + (mine ? 'text-white/60' : 'dim')}>
-            {m.editedAt && <span className="text-[10px]">{t('edited')}</span>}
+            {m.editedAt && !m.deletedAt && <span className="text-[10px]">{t('edited')}</span>}
             <span className="text-[10px]">{clockLabel(m.createdAt, lang)}</span>
             {mine && (
               <span className="ms-0.5">

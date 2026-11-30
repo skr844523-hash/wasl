@@ -1,3 +1,5 @@
+import { ref as dbRef, get as dbGet, set as dbSet, remove as dbRemove } from 'firebase/database'
+import { rtdb, fauth } from '../sdk/firebase'
 import { db, ensureChatIndexed } from '../sdk/db'
 import { notifyFollow } from './notify'
 import { social } from '../sdk/social'
@@ -268,8 +270,7 @@ async function assertCanMessage(meId, otherId) {
     throw Object.assign(new Error('MESSAGES_BLOCKED'), { code: 'MESSAGES_BLOCKED' })
   }
   if (pv.messages === 'contacts' || pv.messages === 'requests') {
-    const rows = await safe(db.select(C.contacts, { userId: otherId }, { limit: 1 }), [])
-    if (!(rows || []).length) {
+    if (!(await isContactOf(otherId, meId))) {
       const code = pv.messages === 'requests' ? 'REQUEST_REQUIRED' : 'CONTACTS_ONLY'
       throw Object.assign(new Error(code), { code })
     }
@@ -417,11 +418,10 @@ export async function declineRequest(req) {
 export async function filterInvitable(ids) {
   const list = [...new Set((ids || []).filter(Boolean))]
   if (!list.length) return { allowed: [], blocked: [] }
-  const [rows, contacts] = await Promise.all([
-    safe(db.selectShared(C.profiles, { userId: { in: list } }, { limit: 200 }), []),
-    safe(db.select(C.contacts, {}, { limit: 500 }), []),
-  ])
-  const contactIds = new Set((contacts || []).map((c) => c.userId))
+  const meNow = myUid()
+  const rows = await safe(db.selectShared(C.profiles, { userId: { in: list } }, { limit: 200 }), [])
+  const contactIds = new Set()
+  await Promise.all(list.map(async (id) => { if (await isContactOf(id, meNow)) contactIds.add(id) }))
   const allowed = []
   const blocked = []
   for (const id of list) {
@@ -495,10 +495,29 @@ export async function markSubscribed(channelId) {
 
 /** One contact row per person (re-adding replaces, never duplicates). */
 export async function addContact(userId, name) {
-  return db.upsert(C.contacts, { userId, name }, 'c_' + userId)
+  const out = await db.upsert(C.contacts, { userId, name }, 'c_' + userId)
+  // a small index so THEY can check (rule-safely) that I added them; only they and I can read the entry
+  safe(dbSet(dbRef(rtdb, 'contactidx/' + myUid() + '/' + userId), true), null)
+  return out
+}
+
+const myUid = () => (fauth.currentUser && fauth.currentUser.uid) || ''
+
+/** Does `ownerId` have me in their contacts? (their private list is not readable, this index is) */
+export async function isContactOf(ownerId, meId) {
+  try { const s = await dbGet(dbRef(rtdb, 'contactidx/' + ownerId + '/' + meId)); return s.val() === true } catch { return false }
+}
+
+/** Make sure my existing private contacts are in the index (runs once per session). */
+export async function syncContactIndex(meId) {
+  try {
+    const rows = await db.select(C.contacts, {}, { limit: 500 })
+    await Promise.all((rows || []).map((c) => c.userId && dbSet(dbRef(rtdb, 'contactidx/' + meId + '/' + c.userId), true).catch(() => {})))
+  } catch { /* best effort */ }
 }
 
 export async function removeContact(userId) {
+  safe(dbRemove(dbRef(rtdb, 'contactidx/' + myUid() + '/' + userId)), null)
   return safe(db.delete(C.contacts, 'c_' + userId), null)
 }
 

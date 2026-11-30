@@ -106,7 +106,7 @@ function snapRows(snap) {
 // So every list read runs as a server-side query the rules can verify, never as a whole-collection read.
 const SCOPED_SHARED = {
   'shared/wasl_requests': () => [['toId', uid()], ['fromId', uid()]],
-  'shared/wasl_channels': () => [['isPublic', true]],
+  'shared/wasl_channels': () => [['isPublic', true], ['ownerId', uid()]],
 }
 
 export function listQueries(root, filters, options = {}) {
