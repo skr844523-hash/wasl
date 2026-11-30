@@ -161,6 +161,27 @@ await t('B deletes inbox row', async () => { const r = await db.selectShared(W.C
 await login('A')
 await t('A unfollows B', async () => { await W.unfollowUser(me.A.id, me.B.id); const r = await db.selectShared(W.C.follows, { targetId: me.B.id }, {}); if (r.length) throw new Error('still') })
 
+// ---- calls (signaling rules)
+const { ref: rref, set: rset, get: rget, update: rupdate, query: rquery, orderByChild: robc, equalTo: reqt } = await import('firebase/database')
+const { rtdb } = await import('../src/sdk/firebase.js')
+await login('A')
+const cid = 'c_test_' + s
+await t('A (chat member) places call to B', async () => { await rset(rref(rtdb, 'calls/' + cid), { chatId: chat.id, callerId: me.A.id, calleeId: me.B.id, callerName: 'a', kind: 'video', state: 'ringing', createdAt: Date.now(), offer: '{}' }) })
+await expectDenied('A cannot call as someone else', () => rset(rref(rtdb, 'calls/x_' + s), { chatId: chat.id, callerId: me.B.id, calleeId: me.A.id, kind: 'audio', state: 'ringing', createdAt: 1 }))
+await expectDenied('A cannot call a non-member (C)', () => rset(rref(rtdb, 'calls/y_' + s), { chatId: chat.id, callerId: me.A.id, calleeId: me.C.id, kind: 'audio', state: 'ringing', createdAt: 1 }))
+await t('A writes ICE', async () => { await rset(rref(rtdb, 'callice/' + cid + '/1'), { from: me.A.id, c: '{}' }) })
+await login('B')
+await t('B sees ringing call via incoming query', async () => { const snap = await rget(rquery(rref(rtdb, 'calls'), robc('calleeId'), reqt(me.B.id))); const v = snap.val() || {}; if (!v[cid] || v[cid].state !== 'ringing') throw new Error(JSON.stringify(v)) })
+await t('B reads ICE and answers', async () => { const i = await rget(rref(rtdb, 'callice/' + cid)); if (!i.exists()) throw new Error('no ice'); await rupdate(rref(rtdb, 'calls/' + cid), { state: 'accepted', answer: '{}' }) })
+await login('C')
+await expectDenied('outsider C cannot read the call', async () => { const sn = await rget(rref(rtdb, 'calls/' + cid)); if (!sn.exists()) throw new Error('hidden') })
+await expectDenied('outsider C cannot read ICE', async () => { const sn = await rget(rref(rtdb, 'callice/' + cid)); if (!sn.exists()) throw new Error('hidden') })
+await expectDenied('outsider C cannot list B incoming calls', () => rget(rquery(rref(rtdb, 'calls'), robc('calleeId'), reqt(me.B.id))))
+await expectDenied('outsider C cannot end the call', () => rupdate(rref(rtdb, 'calls/' + cid), { state: 'ended' }))
+await login('A')
+await t('A ends and removes call + ICE', async () => { await rupdate(rref(rtdb, 'calls/' + cid), { state: 'ended' }); await rset(rref(rtdb, 'callice/' + cid), null); await rset(rref(rtdb, 'calls/' + cid), null); let gone = false; try { const sn = await rget(rref(rtdb, 'calls/' + cid)); gone = !sn.exists() } catch { gone = true }; if (!gone) throw new Error('left') })
+await t('call log message type stored', async () => { const x = await W.sendMessage(chat, me.A, { type: 'call', text: '', call: { kind: 'audio', status: 'done', secs: 75 } }); if (W.preview(x) !== '📞') throw new Error(W.preview(x)) })
+
 // ---- reports + admin
 await login('B')
 await t('B submits report', async () => { await W.submitReport(me.B, { targetType: 'user', targetId: me.C.id, targetName: 'carol', reason: 'spam' }) })

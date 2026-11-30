@@ -4,13 +4,14 @@ import {
   ArrowRight, ArrowLeft, Send, Paperclip, Smile, Mic, Image as ImageIcon, FileText, MapPin,
   MoreVertical, Search, Check, CheckCheck, X, Reply, Trash2, Pencil, Copy, Flag, ChevronDown,
   Loader2, Users, UserPlus, ShieldCheck, LogOut, Ban, Play, Pause, Clock, Lock, Pin, Star,
-  Share2, Languages, Sparkles, BarChart3,
+  Share2, Languages, Sparkles, BarChart3, Phone, Video as VideoIcon, PhoneMissed,
 } from 'lucide-react'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { PersonSearch } from '../components/Compose'
 import { db, ensureChatIndexed } from '../sdk/db'
 import { fetchLinkPreview } from '../sdk/fcm'
+import { useCalls } from '../components/CallUI'
 import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
@@ -213,6 +214,14 @@ function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead
               <FileText size={20} />
               <span className="text-[13px] underline truncate">{m.mediaName || 'file'}</span>
             </a>
+          ) : m.type === 'call' ? (
+            <div className="flex items-center gap-2 py-1 min-w-[150px]">
+              {m.call && m.call.kind === 'video' ? <VideoIcon size={18} className={m.call.status === 'done' ? '' : 'text-red-400'} /> : m.call && m.call.status === 'done' ? <Phone size={18} /> : <PhoneMissed size={18} className="text-red-400" />}
+              <div>
+                <p className={'text-[13.5px] font-semibold ' + (mine ? 'text-white' : 'txt')}>{m.call && m.call.kind === 'video' ? t('videoCall') : t('voiceCall')}</p>
+                <p className={'text-[11px] ' + (mine ? 'text-white/70' : 'dim')}>{m.call && m.call.status === 'done' ? t('callDuration') + ' ' + String(Math.floor((m.call.secs || 0) / 60)).padStart(2, '0') + ':' + String((m.call.secs || 0) % 60).padStart(2, '0') : m.call && m.call.status === 'declined' ? t('callDeclined') : m.call && m.call.status === 'failed' ? t('callFailed') : t('callMissed')}</p>
+              </div>
+            </div>
           ) : m.type === 'poll' ? (
             <PollBody m={m} mine={mine} votes={votes || []} meId={meId} onVote={onVote} t={t} />
           ) : m.type === 'location' ? (
@@ -340,6 +349,7 @@ export default function ChatRoom() {
   })
   const { data: reactions } = useLiveShared(C.reactions, { filters: { chatId: id }, limit: 500 })
   const { data: votes } = useLiveShared(C.votes, { filters: { chatId: id }, limit: 1000 })
+  const calls = useCalls()
   const [pollOpen, setPollOpen] = useState(false)
   const [pollQ, setPollQ] = useState('')
   const [pollOpts, setPollOpts] = useState(['', ''])
@@ -902,6 +912,12 @@ export default function ChatRoom() {
               </span>
             </span>
           </button>
+          {chat?.type === 'dm' && display.otherId && !blocked ? (
+            <>
+              <button aria-label={t('voiceCall')} onClick={() => calls.startCall(chat, display.otherId, display.name, 'audio')} className="p-2 rounded-full tap hover:surface-2"><Phone size={20} className="txt" /></button>
+              <button aria-label={t('videoCall')} onClick={() => calls.startCall(chat, display.otherId, display.name, 'video')} className="p-2 rounded-full tap hover:surface-2"><VideoIcon size={21} className="txt" /></button>
+            </>
+          ) : null}
           <button
             onClick={() => {
               const next = !searchOpen

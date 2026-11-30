@@ -83,6 +83,7 @@ export function preview(msg) {
   if (msg.type === 'audio') return '🎤'
   if (msg.type === 'file') return '📎 ' + (msg.mediaName || '')
   if (msg.type === 'location') return '📍'
+  if (msg.type === 'call') return '📞'
   if (msg.type === 'poll') return '📊 ' + (msg.text || '')
   return msg.text || ''
 }
@@ -531,6 +532,7 @@ export async function sendMessage(chat, me, payload = {}) {
     ...(payload.type === 'poll' ? { pollOptions: (payload.pollOptions || []).slice(0, 8).map((x) => String(x).slice(0, 80)), pollMulti: !!payload.pollMulti } : {}),
     ...(chat.disappearAfter > 0 ? { expiresAt: new Date(Date.now() + chat.disappearAfter * 1000).toISOString() } : {}),
     ...(payload.preview ? { preview: payload.preview } : {}),
+    ...(payload.call ? { call: payload.call } : {}),
     replyTo: payload.replyTo ? replySnippet(payload.replyTo) : null,
     chatTitle: chat.title || '',
     deletedAt: null,

@@ -221,6 +221,23 @@
           "messageId"
         ]
       }
+    },
+    "calls": {
+      ".read": "auth != null && query.orderByChild === 'calleeId' && query.equalTo === auth.uid",
+      ".indexOn": [
+        "calleeId"
+      ],
+      "$id": {
+        ".read": "auth != null && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)",
+        ".write": "auth != null && ((!data.exists() && newData.child('callerId').val() === auth.uid && newData.child('calleeId').val() !== auth.uid && root.child('groups').child(root.child('shared').child('wasl_chats').child(newData.child('chatId').val()).child('_g').val()).child('members').child(auth.uid).exists() && root.child('groups').child(root.child('shared').child('wasl_chats').child(newData.child('chatId').val()).child('_g').val()).child('members').child(newData.child('calleeId').val()).exists()) || (data.exists() && (data.child('callerId').val() === auth.uid || data.child('calleeId').val() === auth.uid)))",
+        ".validate": "newData.hasChildren(['callerId','calleeId','chatId','kind','state'])"
+      }
+    },
+    "callice": {
+      "$id": {
+        ".read": "auth != null && (root.child('calls').child($id).child('callerId').val() === auth.uid || root.child('calls').child($id).child('calleeId').val() === auth.uid)",
+        ".write": "auth != null && (root.child('calls').child($id).child('callerId').val() === auth.uid || root.child('calls').child($id).child('calleeId').val() === auth.uid)"
+      }
     }
   }
 }

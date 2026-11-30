@@ -13,6 +13,7 @@ import Chats from './pages/Chats'
 import ChatRoom from './pages/ChatRoom'
 import Contacts from './pages/Contacts'
 import UpdatePrompt from './components/UpdatePrompt'
+import { CallProvider } from './components/CallUI'
 import Stories from './pages/Stories'
 import Discover from './pages/Discover'
 import Channel from './pages/Channel'
@@ -135,6 +136,7 @@ function Shell() {
     loc.pathname.startsWith('/u/')
 
   return (
+    <CallProvider>
     <div className="h-full flex app-bg">
       <SideNav unread={unread} />
       <div className="flex-1 min-w-0 h-full overflow-hidden relative">
@@ -158,6 +160,7 @@ function Shell() {
       <NewChatSheet open={compose} onClose={() => setCompose(false)} />
       <UpdatePrompt />
     </div>
+    </CallProvider>
   )
 }
 

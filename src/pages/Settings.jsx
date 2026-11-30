@@ -363,7 +363,7 @@ export default function Settings() {
                 on={notifyPrefs.preview}
                 onClick={() => setNotifyPref('preview', !notifyPrefs.preview)}
               />
-              {[['message', 'ntMessages'], ['request', 'ntRequests'], ['follow', 'ntFollows'], ['invite', 'ntInvites'], ['mention', 'ntMentions'], ['reaction', 'ntReactions'], ['story', 'ntStories']].map(([k, lbl]) => (
+              {[['message', 'ntMessages'], ['request', 'ntRequests'], ['follow', 'ntFollows'], ['invite', 'ntInvites'], ['mention', 'ntMentions'], ['reaction', 'ntReactions'], ['story', 'ntStories'], ['call', 'ntCalls']].map(([k, lbl]) => (
                 <SwitchRow key={k} Icon={Bell} label={t(lbl)} on={(notifyPrefs.types || {})[k] !== false} onClick={() => setNotifyType(k, (notifyPrefs.types || {})[k] === false)} />
               ))}
               <SwitchRow Icon={Bell} label={t('ntSound')} on={notifyPrefs.sound} onClick={() => setNotifyPref('sound', !notifyPrefs.sound)} />
