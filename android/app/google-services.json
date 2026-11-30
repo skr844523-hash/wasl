@@ -15,6 +15,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "354579820313-meo2pgueammt4r51dd1srurkg4g0fg37.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.wasl.chat",
+            "certificate_hash": "a0d0e525d3cbc7a906bac6ca75ed6c1b71f0f93f"
+          }
+        },
+        {
           "client_id": "354579820313-475qgioth3mc8fo0v3b7vn7o69u221jq.apps.googleusercontent.com",
           "client_type": 3
         }
