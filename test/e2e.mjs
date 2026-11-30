@@ -114,6 +114,30 @@ await t('B lists stories', async () => { const r = await db.selectShared(W.C.sto
 await t('B views story', async () => { await W.viewStory(st.id, me.B.id) })
 await t('B likes story', async () => { await W.setStoryReaction(st, me.B, '❤️') })
 
+// ---- follows + notification inbox (stage 2)
+await login('A')
+await t('A follows B', async () => { await W.followUser(me.A, me.B.id) })
+await t('A cannot follow as someone else', async () => { await db.insertShared(W.C.follows, { followerId: me.C.id, targetId: me.B.id }, 'f_fake_' + s).then(() => { throw new Error('allowed') }).catch((e) => { if (String(e.message) === 'allowed') throw e }) })
+await login('B')
+await t('B sees A as follower (targetId query)', async () => { const r = await db.selectShared(W.C.follows, { targetId: me.B.id }, {}); if (!r.find((f) => f.followerId === me.A.id)) throw new Error('missing') })
+await t('B follows count query (followerId)', async () => { const r = await db.selectShared(W.C.follows, { followerId: me.B.id }, {}); if (r.length !== 0) throw new Error('n=' + r.length) })
+await expectDenied('B cannot unfollow for A', () => W.unfollowUser(me.A.id, me.B.id).then(async () => { const r = await db.selectShared(W.C.follows, { targetId: me.B.id }, {}); if (r.find((f) => f.followerId === me.A.id)) return; throw new Error('deleted') }).then(() => { throw new Error('noop') }).catch((e) => { throw e }))
+await t('B got a follow notification in inbox', async () => { await new Promise((r) => setTimeout(r, 500)); const r = await db.selectShared(W.C.inbox, { userId: me.B.id }, {}); if (!r.find((x) => x.type === 'follow' && x.from === me.A.id)) throw new Error('none: ' + JSON.stringify(r.map((x) => x.type))) })
+let inboxRow
+await t('B marks inbox row read', async () => { const r = await db.selectShared(W.C.inbox, { userId: me.B.id }, {}); inboxRow = r[0]; await db.updateShared(W.C.inbox, inboxRow.id, { read: true }); const r2 = await db.selectShared(W.C.inbox, { userId: me.B.id }, {}); if (!r2.find((x) => x.id === inboxRow.id && x.read)) throw new Error('not read') })
+await login('C')
+await expectDenied('C cannot read B inbox', () => db.selectShared(W.C.inbox, { userId: me.B.id }, {}).then((r) => { if (r.length) return; throw new Error('empty') }))
+await t('C can notify B (message row keyed, overwritten by same sender)', async () => {
+  const { push } = await import('../src/sdk/push.js')
+  await push.send(me.B.id, { title: 't1', body: 'one', type: 'message', key: 'msg_x_' + me.C.id })
+  await push.send(me.B.id, { title: 't2', body: 'two', type: 'message', key: 'msg_x_' + me.C.id })
+})
+await login('B')
+await t('B inbox has exactly one keyed row with latest text', async () => { const r = (await db.selectShared(W.C.inbox, { userId: me.B.id }, {})).filter((x) => x.type === 'message'); if (r.some((x) => x.body === 'one') || r.filter((x) => x.body === 'two').length !== 1) throw new Error(JSON.stringify(r.map((x) => x.body))) })
+await t('B deletes inbox row', async () => { const r = await db.selectShared(W.C.inbox, { userId: me.B.id }, {}); for (const x of r) await db.deleteShared(W.C.inbox, x.id); const r2 = await db.selectShared(W.C.inbox, { userId: me.B.id }, {}); if (r2.length) throw new Error('left ' + r2.length) })
+await login('A')
+await t('A unfollows B', async () => { await W.unfollowUser(me.A.id, me.B.id); const r = await db.selectShared(W.C.follows, { targetId: me.B.id }, {}); if (r.length) throw new Error('still') })
+
 // ---- reports + admin
 await login('B')
 await t('B submits report', async () => { await W.submitReport(me.B, { targetType: 'user', targetId: me.C.id, targetName: 'carol', reason: 'spam' }) })

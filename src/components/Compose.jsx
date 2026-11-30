@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Search, Check, X, Camera, Share2 } from 'lucide-react'
+import { Search, Check, X, Camera, Share2, ScanLine } from 'lucide-react'
+import QrScan, { parseProfileLink } from './QrScan'
+import { useLiveShared } from '../sdk/useLive'
 import { shareInvite } from '../hooks/invite'
 import Avatar from './Avatar'
 import Sheet from './Sheet'
@@ -17,10 +19,49 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
   const [rows, setRows] = useState([])
   const [busy, setBusy] = useState(false)
   const timer = useRef(null)
+  const [scan, setScan] = useState(false)
+  const [recent, setRecent] = useState([])
+  const [suggest, setSuggest] = useState([])
+  const { data: myFollows } = useLiveShared(C.follows, { filters: { followerId: user ? user.id : '_' }, enabled: !!user })
+
+  // idle state: recent people + suggestions (people I follow, and people my follows follow)
+  useEffect(() => {
+    let alive = true
+    ;(async () => {
+      let ids = []
+      try { ids = JSON.parse(localStorage.getItem('wasl_recent') || '[]') } catch { ids = [] }
+      const rec = (await Promise.all(ids.slice(0, 8).map((id) => safe(db.getShared(C.profiles, id), null)))).filter(Boolean)
+      if (alive) setRecent(rec.filter((r) => r.userId !== user?.id && !r.suspended))
+      const mine = (myFollows || []).map((f) => f.targetId)
+      const score = new Map()
+      for (const id of mine.slice(0, 8)) {
+        const theirs = (await safe(db.selectShared(C.follows, { followerId: id }, { limit: 30 }), [])) || []
+        for (const f of theirs) if (f.targetId !== user?.id && !mine.includes(f.targetId)) score.set(f.targetId, (score.get(f.targetId) || 0) + 1)
+      }
+      const top = [...score.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map((e) => e[0])
+      const profs = (await Promise.all(top.map((id) => safe(db.getShared(C.profiles, id), null)))).filter((p) => p && !p.suspended && p.privacy?.discoverable !== false)
+      if (alive) setSuggest(profs)
+    })()
+    return () => { alive = false }
+  }, [user?.id, (myFollows || []).length])
+
+  const pick = (r) => {
+    try {
+      const cur = JSON.parse(localStorage.getItem('wasl_recent') || '[]').filter((x) => x !== r.userId)
+      localStorage.setItem('wasl_recent', JSON.stringify([r.userId, ...cur].slice(0, 12)))
+    } catch { /* ignore */ }
+    onPick(r)
+  }
 
   useEffect(() => {
     clearTimeout(timer.current)
     const term = q.trim()
+    const linkId = parseProfileLink(term)
+    if (linkId) {
+      setBusy(true)
+      safe(db.getShared(C.profiles, linkId), null).then((p) => { setRows(p && p.userId !== user?.id ? [p] : []); setBusy(false) })
+      return
+    }
     if (term.length < 1) { setRows([]); return }
     if (term.replace(/^@/, '').length < 2) { setRows([]); return }
     setBusy(true)
@@ -46,7 +87,25 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
           autoComplete="off"
         />
       </div>
+      <button onClick={() => setScan(true)} className="w-full mt-2 flex items-center justify-center gap-2 rounded-2xl border border-line py-2.5 txt text-sm tap">
+        <ScanLine size={16} /> {t('scanQR')}
+      </button>
+      <QrScan open={scan} onClose={() => setScan(false)} />
       <div className="mt-2">
+        {!q.trim() && recent.length > 0 && <p className="dim text-[11px] font-semibold px-1 pt-2 pb-1">{t('recentPeople')}</p>}
+        {!q.trim() && recent.filter((r) => !excludeIds.includes(r.userId)).map((r) => (
+          <button key={'r' + r.userId} onClick={() => pick(r)} className="w-full flex items-center gap-3 p-2.5 rounded-2xl tap text-start">
+            <Avatar name={r.displayName} url={avatarFor(r)} size={38} />
+            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}</span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
+          </button>
+        ))}
+        {!q.trim() && suggest.length > 0 && <p className="dim text-[11px] font-semibold px-1 pt-3 pb-1">{t('suggestedPeople')}</p>}
+        {!q.trim() && suggest.filter((r) => !excludeIds.includes(r.userId)).map((r) => (
+          <button key={'s' + r.userId} onClick={() => pick(r)} className="w-full flex items-center gap-3 p-2.5 rounded-2xl tap text-start">
+            <Avatar name={r.displayName} url={avatarFor(r)} size={38} />
+            <span className="min-w-0 flex-1"><span className="block txt font-semibold truncate text-sm">{r.displayName}</span>{r.username ? <span className="block dim text-xs truncate">@{r.username}</span> : null}</span>
+          </button>
+        ))}
         {busy && <p className="dim text-sm py-3 text-center">{t('loading')}</p>}
         {!busy && q.trim().replace(/^@/, '').length >= 2 && !rows.length && (
           <p className="dim text-sm py-3 text-center">{t('noResults')}</p>
@@ -57,7 +116,7 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
         {rows.map((r) => (
           <button
             key={r.userId}
-            onClick={() => onPick(r)}
+            onClick={() => pick(r)}
             className="w-full flex items-center gap-3 p-2.5 rounded-2xl tap hover:bg-[var(--surface2)] text-start"
           >
             <Avatar name={r.displayName} url={avatarFor(r)} size={42} />
