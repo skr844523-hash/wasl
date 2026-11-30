@@ -1,5 +1,11 @@
 {
   "appId": "app.wasl.chat",
   "appName": "WASL",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "FirebaseAuthentication": {
+      "skipNativeAuth": true,
+      "providers": ["google.com"]
+    }
+  }
 }
