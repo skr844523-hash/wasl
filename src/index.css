@@ -6,7 +6,22 @@
 
 html, body {
   overscroll-behavior: none;
+  overscroll-behavior-x: none;
   -webkit-tap-highlight-color: transparent;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+/* Native feel: vertical panning only at the app level; horizontal swipes are
+   reserved for real horizontal rails (stories, chips), re-enabled below. */
+body {
+  touch-action: pan-y;
+}
+
+.overflow-x-auto,
+.overflow-x-scroll {
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
 }
 
 :root {

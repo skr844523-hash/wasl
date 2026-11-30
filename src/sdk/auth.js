@@ -12,6 +12,7 @@ import {
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
+  signInWithCredential,
   getRedirectResult,
 } from 'firebase/auth'
 import { ref, get, set } from 'firebase/database'
@@ -101,8 +102,17 @@ async function googleSignIn() {
   const native = typeof window !== 'undefined' && window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()
   try {
     if (native) {
-      await signInWithRedirect(fauth, provider)
-      return null // the page navigates away; onAuthStateChanged finishes the job
+      // Native Google Sign-In (no browser redirect, which fails inside the WebView).
+      // The id token is exchanged for a Firebase credential, so the rest of the app
+      // keeps using the same Firebase session as web sign-in.
+      const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication')
+      const res = await FirebaseAuthentication.signInWithGoogle()
+      const idToken = res && res.credential && res.credential.idToken
+      if (!idToken) throw sdkError('GOOGLE_NO_TOKEN', 'GOOGLE_NO_TOKEN', 500)
+      const cred = GoogleAuthProvider.credential(idToken)
+      const userCred = await signInWithCredential(fauth, cred)
+      await resolveUser(userCred.user)
+      return currentUser
     }
     const res = await signInWithPopup(fauth, provider)
     await resolveUser(res.user)
