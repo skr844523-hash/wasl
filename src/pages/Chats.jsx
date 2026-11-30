@@ -8,7 +8,7 @@ import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { NewChatSheet, NewGroupSheet, NewChannelSheet } from '../components/Compose'
 import { useLive, useLiveShared } from '../sdk/useLive'
-import { db } from '../sdk/db'
+import { db, recoverChatIndex } from '../sdk/db'
 import { useI18n } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
@@ -102,6 +102,20 @@ export default function Chats() {
   }
 
   const { data: chats, loading } = useLiveShared(C.chats, { order: '-lastMessageAt', limit: 120 })
+  const [diagIdx, setDiagIdx] = useState(null)
+  const recoveredRef = useRef(false)
+  useEffect(() => {
+    if (loading || (chats || []).length || recoveredRef.current) return
+    recoveredRef.current = true
+    ;(async () => {
+      const rows = await safe(db.selectShared(C.profiles, {}, { limit: 200 }), [])
+      const r = await recoverChatIndex((rows || []).map((x) => x.userId).filter(Boolean))
+      setDiagIdx(r)
+      if (r.found > 0) {
+        try { if (!sessionStorage.getItem('wasl_recovered')) { sessionStorage.setItem('wasl_recovered', '1'); location.reload() } } catch (e) { /* ignore */ }
+      }
+    })()
+  }, [loading, (chats || []).length])
   const { data: reads } = useLiveShared(C.reads, { filters: { userId: user.id } })
   const { data: stories } = useLiveShared(C.stories, { order: '-createdAt', limit: 40 })
   const { data: channels } = useLiveShared(C.channels, { order: '-subscribers', limit: 80 })
@@ -569,6 +583,7 @@ export default function Chats() {
                 </p>
                 {noSearchHits && <p className="dim text-sm mt-1">{t('searchPrivacyNote')}</p>}
                 {!searchingNow && !archivedView && filter === 'all' && <p className="dim text-sm mt-1">{t('noChatsSub')}</p>}
+                {diagIdx && !searchingNow && filter === 'all' && <p className="dim text-[10px] mt-3 opacity-60" dir="ltr">{'ref ' + String(user.id).slice(-5) + ' idx ' + diagIdx.idx + (diagIdx.found ? ' recovered ' + diagIdx.found : '') + (diagIdx.error ? ' ' + diagIdx.error : '')}</p>}
                 {!searchingNow && !archivedView && filter === 'all' && (
                   <button onClick={() => setComposeOpen(true)} className="mt-5 brand-grad text-white text-sm font-bold rounded-2xl px-5 py-2.5 tap">
                     {t('newChat')}

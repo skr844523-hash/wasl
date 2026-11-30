@@ -268,3 +268,35 @@ export const db = {
   async groupByShared(collection, groupField, options = {}) { return groupByRows(sharedRoot(collection), groupField, options) },
   async groupBy(collection, groupField, options = {}) { return groupByRows(privateRoot(collection), groupField, options) },
 }
+
+// Recovery for an empty chat list. Reports what it saw so a screenshot is enough to diagnose, and
+// re-adds chats that exist but are missing from MY index: DMs with every readable profile (their id
+// is derived from the two uids) and, for the app owner, any chat that lists me as a member.
+export async function recoverChatIndex(profileIds = []) {
+  const out = { idx: 0, found: 0, error: '' }
+  const me = uid()
+  if (!me) { out.error = 'no-session'; return out }
+  try {
+    out.idx = (await myChatIds()).length
+  } catch (e) { out.error = 'idx:' + (e && e.code ? e.code : 'read'); return out }
+  if (out.idx > 0) return out
+  const have = new Set()
+  const tryId = async (id, row) => {
+    try {
+      const v = row || (await get(ref(rtdb, 'shared/wasl_chats/' + id))).val()
+      if (v && Array.isArray(v.members) && v.members.includes(me) && !have.has(id)) {
+        have.add(id)
+        await set(ref(rtdb, 'shared/wasl_chatidx/' + me + '/' + id), true)
+        out.found += 1
+      }
+    } catch { /* not readable: not mine */ }
+  }
+  for (const other of profileIds) {
+    if (other && other !== me) await tryId('dm_' + [me, other].sort().join('_'))
+  }
+  try {
+    const all = (await get(ref(rtdb, 'shared/wasl_chats'))).val() || {}
+    for (const [id, v] of Object.entries(all)) await tryId(id, v)
+  } catch { /* only the owner can read the whole list */ }
+  return out
+}

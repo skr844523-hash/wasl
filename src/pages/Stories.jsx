@@ -531,7 +531,14 @@ export default function Stories() {
                 <img
                   src={currentStory.mediaUrl}
                   alt=""
-                  className="max-h-full max-w-full object-contain"
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-50 pointer-events-none"
+                  onError={(e) => { e.currentTarget.style.display = 'none' }}
+                />
+                <img
+                  src={currentStory.mediaUrl}
+                  alt=""
+                  className="relative w-full h-full object-contain"
                   onError={(e) => { e.currentTarget.style.display = 'none' }}
                 />
                 {currentStory.text ? (

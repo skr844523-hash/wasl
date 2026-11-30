@@ -1,3 +1,4 @@
+import Verified from '../components/Verified'
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
@@ -288,7 +289,7 @@ export default function Settings() {
               <Avatar name={profile?.displayName} url={profile?.avatarUrl} size={62} />
             </div>
             <span className="relative min-w-0 flex-1">
-              <span className="block txt font-bold truncate text-[16px]">{profile?.displayName}</span>
+              <span className="block txt font-bold truncate text-[16px]">{profile?.displayName}<Verified id={user?.id} size={16} /></span>
               <span className="block dim text-xs truncate">@{profile?.username}</span>
               <span className="block dim text-[11px] truncate mt-0.5">{profile?.bio || t('bio')}</span>
             </span>

@@ -204,6 +204,19 @@ await t('A removes contact -> index cleared', async () => { await W.removeContac
 await login('B')
 await t('B no longer sees contact entry', async () => { if (await W.isContactOf(me.A.id, me.B.id)) throw new Error('still') })
 
+// ---- chat list recovery
+await login('A')
+await t('lost chat index is recovered from the DM id', async () => {
+  const { rtdb } = await import('../src/sdk/firebase.js'); const { ref, remove } = await import('firebase/database')
+  const { recoverChatIndex, myChatIds } = await import('../src/sdk/db.js')
+  const before = (await myChatIds()).length
+  for (const id of await myChatIds()) await remove(ref(rtdb, 'shared/wasl_chatidx/' + me.A.id + '/' + id))
+  if ((await myChatIds()).length !== 0) throw new Error('not emptied')
+  const r = await recoverChatIndex([me.B.id, me.C.id])
+  const after = (await myChatIds()).length
+  if (!(r.found >= 1 && after >= 1)) throw new Error(JSON.stringify({ before, r, after }))
+})
+await login('B')
 // ---- roles, verified, owner brand
 await login('B')
 await t('B submits a report for moderators to see', async () => { await W.submitReport(me.B, { targetType: 'message', targetId: 'm_x', targetName: 'x', reason: 'spam' }) })
