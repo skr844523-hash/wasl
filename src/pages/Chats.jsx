@@ -236,6 +236,21 @@ export default function Chats() {
   /* search beyond my own chats: people + public channels + real message history.
      The message search runs on the server across every conversation this person may
      read, so an old message is found without loading any chat into the device. */
+  const chatsRef = useRef([])
+  chatsRef.current = chats || []
+  // Message history search: each conversation is read on its own (the rules only allow a chat's
+  // messages to be listed per chat), newest chats first, then matched on the device.
+  const searchMyMessages = async (term) => {
+    const needle = term.toLowerCase()
+    const out = []
+    for (const c of chatsRef.current.slice(0, 20)) {
+      const rows = await safe(db.selectShared(C.messages, { chatId: c.id }, { order: '-createdAt', limit: 300 }), [])
+      for (const m of rows || []) if (m && typeof m.text === 'string' && m.text.toLowerCase().includes(needle)) out.push(m)
+      if (out.length >= 30) break
+    }
+    return out.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))).slice(0, 20)
+  }
+
   useEffect(() => {
     clearTimeout(searchTimer.current)
     const term = q.trim()
@@ -245,7 +260,7 @@ export default function Chats() {
       const [found, chans, msgs] = await Promise.all([
         searchPeople(term, user.id, { limit: 6 }),
         safe(db.searchShared(C.channels, term, { fields: ['title', 'handle'], limit: 8 }), []),
-        safe(db.searchShared(C.messages, term, { fields: ['text'], order: '-createdAt', limit: 20 }), []),
+        searchMyMessages(term),
       ])
       setPeople(found || [])
       setChannelHits((chans || []).filter((c) => c.isPublic || c.ownerId === user.id).slice(0, 4))

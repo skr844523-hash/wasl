@@ -1,0 +1,127 @@
+globalThis.__WASL_EMULATOR__ = true
+globalThis.window = undefined
+const { auth } = await import('../src/sdk/auth.js')
+const { db } = await import('../src/sdk/db.js')
+const W = await import('../src/hooks/wasl.js')
+const { fauth } = await import('../src/sdk/firebase.js')
+const { signInWithEmailAndPassword, signOut } = await import('firebase/auth')
+
+const results = []
+const t = async (name, fn) => {
+  try { const r = await fn(); results.push(['PASS', name]); console.log('PASS', name); return r }
+  catch (e) { results.push(['FAIL', name]); console.log('FAIL', name, '->', (e && (e.code || e.message)) || e) }
+}
+const expectDenied = async (name, fn) => {
+  try { await fn(); results.push(['FAIL', name]); console.log('FAIL', name, '-> was allowed') }
+  catch { results.push(['PASS', name]); console.log('PASS', name) }
+}
+const s = Date.now()
+const mk = (n) => ({ email: `${n}-${s}@example.com`, password: 'pw-' + s, name: n })
+const accts = { A: mk('alice'), B: mk('bob'), C: mk('carol'), OWNER: { email: 'gfuh0646@gmail.com', password: 'pw-' + s, name: 'owner' } }
+const me = {}
+async function login(k) {
+  await signOut(fauth).catch(() => {})
+  await signInWithEmailAndPassword(fauth, accts[k].email, accts[k].password)
+  await new Promise((r) => setTimeout(r, 150))
+  const u = auth.getCurrentUser() || { id: fauth.currentUser.uid, displayName: accts[k].name }
+  me[k] = { id: fauth.currentUser.uid, displayName: accts[k].name, avatarUrl: '', email: accts[k].email }
+  return me[k]
+}
+for (const k of Object.keys(accts)) {
+  await t('sign up ' + k, async () => { await auth.signUp({ email: accts[k].email, password: accts[k].password, displayName: accts[k].name }); me[k] = { id: fauth.currentUser.uid, displayName: accts[k].name, avatarUrl: '' } })
+  await t('profile ' + k, async () => { await W.ensureProfile({ ...me[k], email: accts[k].email }) })
+}
+
+// ---- DM A <-> B
+await login('A')
+const found = await t('A finds B by search', async () => { const r = await W.searchPeople('bob', me.A.id); if (!r.length) throw new Error('none'); return r[0] })
+let chat
+await t('A opens DM with B', async () => { chat = await W.openDm(me.A, { userId: me.B.id, displayName: 'bob' }); if (!chat.id) throw new Error('no chat') })
+let m1
+await t('A sends message', async () => { m1 = await W.sendMessage(chat, me.A, { text: 'hello bob' }) })
+await t('A reads own chat messages', async () => { const r = await db.selectShared(W.C.messages, { chatId: chat.id }, { order: '-createdAt', limit: 50 }); if (r.length !== 1) throw new Error('got ' + r.length) })
+await t('A sees chat in list', async () => { const r = await db.selectShared(W.C.chats, {}, { order: '-lastMessageAt', limit: 50 }); if (!r.find((c) => c.id === chat.id)) throw new Error('missing') ; if (r[0].lastMessageText !== 'hello bob') throw new Error('preview ' + r[0].lastMessageText) })
+
+await login('B')
+await t('B sees chat in list', async () => { const r = await db.selectShared(W.C.chats, {}, { order: '-lastMessageAt', limit: 50 }); if (!r.find((c) => c.id === chat.id)) throw new Error('missing') })
+await t('B reads messages', async () => { const r = await db.selectShared(W.C.messages, { chatId: chat.id }, { limit: 50 }); if (r.length !== 1 || r[0].text !== 'hello bob') throw new Error('got ' + JSON.stringify(r.map((x) => x.text))) })
+let m2
+await t('B replies (with quote)', async () => { m2 = await W.sendMessage(chat, me.B, { text: 'hi alice', replyTo: m1 }) })
+await t('B reacts', async () => { await W.toggleReaction(chat, m1, me.B, '👍') })
+await t('B marks read', async () => { await W.markRead(chat, me.B.id, new Date().toISOString()) })
+await t('B unread count query (ne filter)', async () => { const n = await db.countShared(W.C.messages, { chatId: chat.id, senderId: { ne: me.B.id } }); if (n !== 1) throw new Error('n=' + n) })
+await t('B edits own message', async () => { await W.editMessage(m2.id, 'hi alice!') })
+await t('B reactions list', async () => { const r = await db.selectShared(W.C.reactions, { chatId: chat.id }, { limit: 50 }); if (r.length !== 1) throw new Error('n=' + r.length) })
+await t('B pins message', async () => { await W.pinMessage(chat, m1, me.B) })
+await t('B pins list', async () => { const r = await db.selectShared(W.C.pins, { chatId: chat.id }, { limit: 4 }); if (r.length !== 1) throw new Error('n=' + r.length) })
+await t('B reads list (reads)', async () => { const r = await db.selectShared(W.C.reads, { userId: me.B.id }, {}); if (!r.length) throw new Error('none') })
+await t('B message search over chats', async () => { const rows = await db.selectShared(W.C.messages, { chatId: chat.id }, {}); if (!rows.find((x) => (x.text || '').includes('alice'))) throw new Error('no hit') })
+
+await login('A')
+await t('A sees B reply + edit', async () => { const r = await db.selectShared(W.C.messages, { chatId: chat.id }, { order: 'createdAt' }); if (r.length !== 2 || !r.some((x) => x.text === 'hi alice!')) throw new Error(JSON.stringify(r.map((x) => x.text))) })
+await t('A deletes own message', async () => { await W.deleteMessage(m1.id) })
+await login('C'); await expectDenied('non-member cannot edit B message', () => W.editMessage(m2.id, 'hacked')); await login('A')
+
+// ---- privacy: outsider C
+await login('C')
+await expectDenied('C cannot list A-B messages', () => db.selectShared(W.C.messages, { chatId: chat.id }, {}).then((r) => { if (r.length) return; throw new Error('empty ok'); }))
+await expectDenied('C cannot read A-B chat row', () => db.getShared(W.C.chats, chat.id).then((r) => { if (r) return r; throw new Error('null') }))
+await t('C chat list is empty', async () => { const r = await db.selectShared(W.C.chats, {}, {}); if (r.length) throw new Error('leak ' + r.length) })
+await expectDenied('C cannot list all messages', () => db.selectShared(W.C.messages, {}, {}))
+await expectDenied('C cannot list all reactions', () => db.selectShared(W.C.reactions, {}, {}))
+
+// ---- group
+await login('A')
+let grp
+await t('A creates group with B and C', async () => { grp = await W.createGroupChat(me.A, { name: 'team', memberIds: [me.B.id, me.C.id] }) })
+await t('A sends group message', async () => { await W.sendMessage(grp, me.A, { text: 'group hi' }) })
+await login('C')
+await t('C sees group in chat list', async () => { const r = await db.selectShared(W.C.chats, {}, {}); if (!r.find((c) => c.id === grp.id)) throw new Error('missing') })
+await t('C reads group messages', async () => { const r = await db.selectShared(W.C.messages, { chatId: grp.id }, {}); if (r.length !== 1) throw new Error('n=' + r.length) })
+await t('C sends in group', async () => { await W.sendMessage(grp, me.C, { text: 'hi from carol' }) })
+
+// ---- message request flow (B requires requests)
+await login('B')
+await t('B sets privacy to requests', async () => { await W.updateProfile(me.B.id, { privacy: { ...W.privacyOf(null), messages: 'requests' } }) })
+const OWNER = await login('OWNER').catch(() => null)
+await t('owner (stranger) hits REQUEST_REQUIRED', async () => { try { await W.openDm(me.OWNER, { userId: me.B.id, displayName: 'bob' }); throw new Error('opened without request') } catch (e) { if (e.code !== 'REQUEST_REQUIRED') throw e } })
+await t('owner sends message request', async () => { await W.sendMessageRequest(me.OWNER, { userId: me.B.id, displayName: 'bob' }, 'hi') })
+await login('B')
+let reqs
+await t('B lists requests', async () => { reqs = await W.listRequests(me.B.id); if (reqs.length !== 1) throw new Error('n=' + reqs.length) })
+await t('B accepts request', async () => { const c = await W.acceptRequest(reqs[0], me.B); if (!c.id) throw new Error('no chat') })
+await login('OWNER')
+await t('owner sees accepted chat', async () => { const r = await db.selectShared(W.C.chats, {}, {}); if (!r.length) throw new Error('none') })
+
+// ---- channels
+await login('A')
+let ch
+await t('A creates public channel', async () => { ch = await W.createChannel(me.A, { name: 'News', handle: 'news' + (s % 1000), description: 'd', isPublic: true }) })
+await login('B')
+await t('B lists public channels', async () => { const r = await db.selectShared(W.C.channels, {}, { order: '-subscribers' }); if (!r.find((c) => c.id === ch.id)) throw new Error('missing') })
+await t('B subscribes to channel', async () => { await W.subscribeChannel(ch) })
+await login('A')
+await t('A posts to channel', async () => { await db.insertShared(W.C.posts, { channelId: ch.id, authorId: me.A.id, text: 'first post', type: 'text' }, undefined, { groupId: ch.groupId, visibleTo: 'public' }) })
+await login('B')
+await t('B reads channel posts', async () => { const r = await db.selectShared(W.C.posts, { channelId: ch.id }, {}); if (r.length !== 1) throw new Error('n=' + r.length) })
+
+// ---- stories
+await login('A')
+let st
+await t('A adds story', async () => { st = await W.addStory({ userId: me.A.id, displayName: 'alice', avatarUrl: '' }, { type: 'text', text: 'my story', bg: '#000' }) })
+await login('B')
+await t('B lists stories', async () => { const r = await db.selectShared(W.C.stories, {}, { order: '-createdAt' }); if (!r.length) throw new Error('none') })
+await t('B views story', async () => { await W.viewStory(st.id, me.B.id) })
+await t('B likes story', async () => { await W.setStoryReaction(st, me.B, '❤️') })
+
+// ---- reports + admin
+await login('B')
+await t('B submits report', async () => { await W.submitReport(me.B, { targetType: 'user', targetId: me.C.id, targetName: 'carol', reason: 'spam' }) })
+await expectDenied('B cannot list reports', () => db.selectShared(W.C.reports, {}, {}).then((r) => { if (r.length) return; throw new Error('empty') }))
+await login('OWNER')
+await t('owner lists reports', async () => { const r = await db.selectShared(W.C.reports, {}, {}); if (r.length !== 1) throw new Error('n=' + r.length) })
+await t('owner counts messages/chats/profiles', async () => { const m = await db.countShared(W.C.messages); const c = await db.countShared(W.C.chats); const p = await db.countShared(W.C.profiles); if (!m || !c || !p) throw new Error([m, c, p].join()) })
+
+const fails = results.filter((r) => r[0] === 'FAIL')
+console.log('\nTOTAL', results.length, 'FAIL', fails.length)
+process.exit(fails.length ? 1 : 0)

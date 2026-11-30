@@ -65,6 +65,7 @@ function matchFilters(row, filters) {
     const v = row ? row[k] : undefined
     if (f && typeof f === 'object' && !Array.isArray(f)) {
       if (Array.isArray(f.in)) { if (!f.in.includes(v)) return false }
+      if (f.ne !== undefined && v === f.ne) return false
       if (f.lt !== undefined && !(v < f.lt)) return false
       if (f.lte !== undefined && !(v <= f.lte)) return false
       if (f.gt !== undefined && !(v > f.gt)) return false
@@ -100,20 +101,55 @@ function snapRows(snap) {
   return Object.keys(val).map((id) => ({ id, ...val[id] }))
 }
 
+// The security rules only allow list reads that are provably safe (a chat's rows for its members,
+// my own chats via the member index, requests addressed to or sent by me, public channels...).
+// So every list read runs as a server-side query the rules can verify, never as a whole-collection read.
+const SCOPED_SHARED = {
+  'shared/wasl_requests': () => [['toId', uid()], ['fromId', uid()]],
+  'shared/wasl_channels': () => [['isPublic', true]],
+}
+
+export function listQueries(root, filters, options = {}) {
+  const f = filters || {}
+  const keys = Object.keys(f)
+  const isEq = (k) => f[k] !== null && f[k] !== undefined && typeof f[k] !== 'object'
+  const pick = keys.includes('chatId') && isEq('chatId') ? 'chatId' : keys.find(isEq)
+  let pairs = null
+  if (pick) pairs = [[pick, f[pick]]]
+  else if (!options.all && SCOPED_SHARED[root]) pairs = SCOPED_SHARED[root]()
+  if (!pairs) return [ref(rtdb, root)]
+  const lim = limitToLast(Math.max(options.limit || 0, 2000))
+  return pairs.map(([k, v]) => query(ref(rtdb, root), orderByChild(k), equalTo(v), lim))
+}
+
+export async function myChatIds() {
+  const snap = await get(ref(rtdb, 'shared/wasl_chatidx/' + uid()))
+  return Object.keys(snap.val() || {})
+}
+
+async function readMyChats() {
+  const ids = await myChatIds()
+  const rows = await Promise.all(ids.map((id) => get(ref(rtdb, 'shared/wasl_chats/' + id)).then((s) => (s.val() ? { id, ...s.val() } : null)).catch(() => null)))
+  return rows.filter(Boolean)
+}
+
 async function readAll(root, filters, options = {}) {
   needAuth()
-  // Hot path: one equality filter can run as a server-side query.
-  const keys = filters ? Object.keys(filters) : []
-  const single = keys.length === 1 ? keys[0] : null
-  const simpleEq = single && filters[single] !== null && typeof filters[single] !== 'object'
-  let snap
-  if (simpleEq) {
-    const q = query(ref(rtdb, root), orderByChild(single), equalTo(filters[single]), limitToLast(Math.max(options.limit || 0, 2000)))
-    snap = await get(q)
-  } else {
-    snap = await get(ref(rtdb, root))
+  if (root === 'shared/wasl_chats' && !options.all && !Object.keys(filters || {}).length) {
+    return applyRead(await readMyChats(), options)
   }
-  return applyRead(snapRows(snap).filter((r) => matchFilters(r, filters)), options)
+  const snaps = await Promise.all(listQueries(root, filters, options).map((q) => get(q)))
+  const byId = new Map()
+  for (const snap of snaps) for (const r of snapRows(snap)) byId.set(r.id, r)
+  return applyRead([...byId.values()].filter((r) => matchFilters(r, filters)), options)
+}
+
+// A chat row lists who is in it. Each member also gets an entry in shared/wasl_chatidx/{uid}/{chatId},
+// the only list the security rules let a person read, so "my chats" is that list plus one read per chat.
+async function indexChatMembers(chatId, members) {
+  const patch = {}
+  for (const m of members || []) if (m) patch[m + '/' + chatId] = true
+  if (Object.keys(patch).length) await update(ref(rtdb, 'shared/wasl_chatidx'), patch)
 }
 
 async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
@@ -124,6 +160,7 @@ async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
   if (isUpdate) {
     const patch = clean(data)
     if (patch && typeof patch === 'object') await update(rowRef, { ...patch, updatedAt: now })
+    if (root.endsWith('/wasl_chats') && patch && Array.isArray(patch.members)) await indexChatMembers(key, patch.members)
     const snap = await get(rowRef)
     return { id: key, ...(snap.val() || {}) }
   }
@@ -131,6 +168,7 @@ async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
   let exists = null
   try { exists = (await get(rowRef)).val() } catch { /* rules deny reads of rows that do not exist yet */ }
   await set(rowRef, { ...(body || {}), _cr: (exists && exists._cr) || uid(), createdAt: (exists && exists.createdAt) || now, updatedAt: now })
+  if (root.endsWith('/wasl_chats') && body && Array.isArray(body.members)) await indexChatMembers(key, body.members)
   const snap = await get(rowRef)
   return { id: key, ...(snap.val() || {}) }
 }
@@ -204,7 +242,7 @@ export const db = {
     const existing = await this.getShared(collection, id).catch(() => null)
     return writeRow(sharedRoot(collection), data, id, { isUpdate: !!existing, meta: existing ? {} : metaFrom(opts) })
   },
-  async countShared(collection, filters = {}) { return (await readAll(sharedRoot(collection), filters, {})).length },
+  async countShared(collection, filters = {}) { return (await readAll(sharedRoot(collection), filters, { all: true })).length },
   async incrementShared(collection, id, field, by = 1) {
     needAuth()
     await update(ref(rtdb, sharedRoot(collection) + '/' + safeKey(id)), { [field]: fbIncrement(by) })

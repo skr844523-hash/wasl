@@ -8,3 +8,7 @@ android/app/build
 android/build
 android/capacitor-cordova-android-plugins/build
 local.properties
+test/e2e.bundle.mjs
+database-debug.log
+ui-debug.log
+*-debug.log

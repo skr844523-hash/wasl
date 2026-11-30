@@ -1,8 +1,8 @@
 // WASL backend: the owner's own Firebase project (wasl-5adea).
 // Auth, Realtime Database and Storage all live there; this app holds no platform keys.
 import { initializeApp } from 'firebase/app'
-import { getAuth } from 'firebase/auth'
-import { getDatabase } from 'firebase/database'
+import { getAuth, connectAuthEmulator } from 'firebase/auth'
+import { getDatabase, connectDatabaseEmulator } from 'firebase/database'
 import { getStorage } from 'firebase/storage'
 
 // The app owner's account. The security rules grant this email admin rights, and the
@@ -24,3 +24,9 @@ export const firebaseApp = initializeApp(firebaseConfig)
 export const fauth = getAuth(firebaseApp)
 export const rtdb = getDatabase(firebaseApp)
 export const fstorage = getStorage(firebaseApp)
+
+// Local test harness only: when run against the Firebase emulators, talk to them instead of the cloud.
+if (typeof globalThis !== 'undefined' && globalThis.__WASL_EMULATOR__) {
+  connectAuthEmulator(fauth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  connectDatabaseEmulator(rtdb, '127.0.0.1', 9000)
+}

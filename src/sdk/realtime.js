@@ -3,6 +3,7 @@
 // and per-user notification delivery. No socket server needed — the database pushes.
 import { ref, onValue, onDisconnect, set, update, remove, onChildAdded, off } from 'firebase/database'
 import { rtdb, fauth } from './firebase'
+import { listQueries, myChatIds } from './db'
 
 const uid = () => (fauth.currentUser && fauth.currentUser.uid) || ''
 
@@ -30,25 +31,57 @@ function watchConnection() {
 /* collection watches: ref-counted onValue per path, emitting { t:'change', collection } */
 const watches = new Map() // path -> { refs, collection, ref }
 
-export function watchCollection(collection, shared = true) {
+// "My chats" = my index list plus each chat row; a change to either is a change to the list.
+function watchMyChats(key, collection) {
+  const w = { refs: 1, collection, unsubs: [], rows: new Map() }
+  const fire = () => { for (const f of changeListeners) { try { f({ t: 'change', collection }) } catch { /* ignore */ } } }
+  const idxRef = ref(rtdb, 'shared/wasl_chatidx/' + uid())
+  let idxFirst = true
+  const idxUnsub = onValue(idxRef, (snap) => {
+    const ids = Object.keys(snap.val() || {})
+    for (const id of ids) {
+      if (w.rows.has(id)) continue
+      let first = true
+      const un = onValue(ref(rtdb, 'shared/wasl_chats/' + id), () => { if (first) { first = false; return } fire() }, () => {})
+      w.rows.set(id, un)
+    }
+    if (idxFirst) { idxFirst = false; return }
+    fire()
+  }, () => {})
+  w.unsubs.push(idxUnsub, () => { for (const u of w.rows.values()) { try { u() } catch { /* ignore */ } } w.rows.clear() })
+  watches.set(key, w)
+  return () => {
+    w.refs--
+    if (w.refs <= 0) { for (const u of w.unsubs) { try { u() } catch { /* ignore */ } } watches.delete(key) }
+  }
+}
+
+export function watchCollection(collection, shared = true, filters = {}) {
   const me = uid()
   if (!me || !collection) return () => {}
   watchConnection()
   const path = shared ? 'shared/' + collection : 'users/' + me + '/' + collection
-  let w = watches.get(path)
+  // watch exactly what the screen reads, so the rules allow it and nothing extra is downloaded
+  const key = path + '|' + JSON.stringify(filters || {})
+  let w = watches.get(key)
   if (!w) {
-    w = { refs: 0, collection, ref: ref(rtdb, path), first: true }
-    w.unsub = onValue(w.ref, () => {
-      // the first snapshot is the initial load (useLive fetches anyway); later ones are changes
-      if (w.first) { w.first = false; return }
-      for (const f of changeListeners) { try { f({ t: 'change', collection }) } catch { /* ignore */ } }
-    }, () => {})
-    watches.set(path, w)
+    if (shared && collection === 'wasl_chats' && !Object.keys(filters || {}).length) return watchMyChats(key, collection)
+    const sources = shared ? listQueries(path, filters || {}, {}) : [ref(rtdb, path)]
+    w = { refs: 0, collection, unsubs: [], first: sources.length }
+    for (const src of sources) {
+      let firstSeen = false
+      w.unsubs.push(onValue(src, () => {
+        // the first snapshot is the initial load (useLive fetches anyway); later ones are changes
+        if (!firstSeen) { firstSeen = true; return }
+        for (const f of changeListeners) { try { f({ t: 'change', collection }) } catch { /* ignore */ } }
+      }, () => {}))
+    }
+    watches.set(key, w)
   }
   w.refs++
   return () => {
     w.refs--
-    if (w.refs <= 0) { try { w.unsub() } catch { /* ignore */ } watches.delete(path) }
+    if (w.refs <= 0) { for (const u of w.unsubs) { try { u() } catch { /* ignore */ } } watches.delete(key) }
   }
 }
 

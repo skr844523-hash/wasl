@@ -43,7 +43,7 @@ function make(shared) {
       fetchRef.current = run
       run()
       // the database itself tells us when this collection changes — no socket needed
-      const unwatch = watchCollection(collection, shared)
+      const unwatch = watchCollection(collection, shared, filters || {})
       const offChange = onChange((m) => { if (m.collection === collection) schedule() })
       const offResync = onResync(schedule)
       const onVisible = () => { if (document.visibilityState === 'visible') schedule() }
