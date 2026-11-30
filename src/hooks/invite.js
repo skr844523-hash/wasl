@@ -2,7 +2,7 @@
 // No backend needed; the message carries the app link and the sender's username.
 import { Share } from '@capacitor/share'
 
-export const APK_URL = 'https://github.com/skr844523-hash/wasl/releases/download/v1.0.0/WASL.apk'
+export const APK_URL = 'https://github.com/skr844523-hash/wasl/releases/latest/download/WASL.apk'
 export const WEB_URL = 'https://wasl-iota-six.vercel.app'
 
 export function inviteText(lang, username) {

@@ -91,9 +91,8 @@ function start() {
   started = true
   // Pick up a finished Google redirect sign-in (native path) before the state listener.
   getRedirectResult(fauth).catch(() => {})
-  onAuthStateChanged(fauth, (fb) => {
-    ready = true
-    resolveUser(fb)
+  onAuthStateChanged(fauth, async (fb) => {
+    try { await resolveUser(fb) } finally { ready = true }
   })
 }
 
@@ -202,8 +201,10 @@ export const auth = {
   onAuthChange(fn) {
     start()
     listeners.add(fn)
-    // initial state, async like a real auth listener
-    Promise.resolve().then(() => { if (listeners.has(fn)) fn(currentUser) })
+    // Only report an initial state once Firebase has restored the saved session; before that,
+    // 'signed out' would be a guess and the login screen would flash for a signed-in user.
+    // Otherwise resolveUser() notifies every listener when the real state is known.
+    if (ready) Promise.resolve().then(() => { if (listeners.has(fn)) fn(currentUser) })
     return () => listeners.delete(fn)
   },
 }

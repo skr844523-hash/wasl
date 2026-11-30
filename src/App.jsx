@@ -12,6 +12,7 @@ import Setup from './pages/Setup'
 import Chats from './pages/Chats'
 import ChatRoom from './pages/ChatRoom'
 import Contacts from './pages/Contacts'
+import UpdatePrompt from './components/UpdatePrompt'
 import Stories from './pages/Stories'
 import Discover from './pages/Discover'
 import Channel from './pages/Channel'
@@ -153,6 +154,7 @@ function Shell() {
       </div>
       {!fullBleed && <BottomNav unread={unread} />}
       <NewChatSheet open={compose} onClose={() => setCompose(false)} />
+      <UpdatePrompt />
     </div>
   )
 }

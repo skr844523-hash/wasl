@@ -5,6 +5,7 @@ import { Search, UserPlus, Trash2, Share2, QrCode, Copy, Loader2, MessageCircle 
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { PersonSearch } from '../components/Compose'
+import PhoneContacts from '../components/PhoneContacts'
 import { db } from '../sdk/db'
 import { useLive, useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
@@ -122,6 +123,8 @@ export default function Contacts() {
             <Search size={17} className="dim" />
             <span className="dim text-sm">{t('searchUsers')}</span>
           </button>
+
+          <PhoneContacts />
 
           <div className="mt-5">
             <p className="txt font-bold mb-2">{t('recent')}</p>

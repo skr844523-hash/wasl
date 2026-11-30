@@ -8,6 +8,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
   @Override
   public void onCreate(Bundle savedInstanceState) {
+    registerPlugin(ApkUpdaterPlugin.class);
     super.onCreate(savedInstanceState);
     // Native feel: no rubber-band / edge glow when the web layer is dragged
     // past its edges, and no horizontal pan of the whole screen.
