@@ -1,0 +1,40 @@
+{
+  "project_info": {
+    "project_number": "354579820313",
+    "firebase_url": "https://wasl-5adea-default-rtdb.firebaseio.com",
+    "project_id": "wasl-5adea",
+    "storage_bucket": "wasl-5adea.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:354579820313:android:cd1d767e3876c439a91f88",
+        "android_client_info": {
+          "package_name": "app.wasl.chat"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "354579820313-475qgioth3mc8fo0v3b7vn7o69u221jq.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDtSFYjrb9bP8G1uITM_-CfPPcQiqajZgc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "354579820313-475qgioth3mc8fo0v3b7vn7o69u221jq.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

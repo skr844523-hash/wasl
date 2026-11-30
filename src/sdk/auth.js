@@ -120,6 +120,13 @@ async function googleSignIn() {
   } catch (e) {
     // Popups are blocked in some webviews; fall back to a full redirect once.
     const c = String((e && e.code) || '')
+    if (native) {
+      // Native Google sign-in fails on misconfigured devices (missing SHA-1 / OAuth client).
+      // Show one clear message instead of a raw plugin error, and keep the log for support.
+      console.warn('[wasl] native Google sign-in failed', e)
+      if (c.includes('cancel') || c.includes('12501')) throw sdkError('CANCELLED', 'CANCELLED', 0)
+      throw sdkError('GOOGLE_FAILED', 'GOOGLE_FAILED', 0)
+    }
     if (!native && (c.includes('popup') || c.includes('operation-not-supported'))) {
       try { await signInWithRedirect(fauth, provider); return null } catch (e2) { throw mapAuthError(e2) }
     }

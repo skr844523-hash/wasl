@@ -23,6 +23,7 @@ export default function SignIn() {
     if (c === 'TOO_MANY') return t('authTooMany')
     if (c === 'NETWORK') return t('authNetwork')
     if (c === 'CANCELLED') return ''
+    if (c === 'GOOGLE_FAILED') return t('authGoogleFailed')
     return t('error')
   }
 
