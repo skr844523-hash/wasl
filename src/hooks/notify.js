@@ -143,7 +143,7 @@ export async function notifyMessage({ chat, me, message }) {
             from: isGroup ? me.displayName || '' : '',
           })
           try {
-            await push.send(id, { title, body, icon, url })
+            await push.send(id, { title, body, icon, url, type: 'message', key: 'msg_' + chat.id + '_' + me.id })
           } catch (e) {
             /* best effort */
           }
@@ -169,7 +169,7 @@ export async function notifyInvite({ me, chat, memberIds }) {
       ids.map(async (id) => {
         if (!pref(id).enabled) return
         try {
-          await push.send(id, { title, body, icon: chat.avatarUrl || undefined, url: '#/chat/' + chat.id })
+          await push.send(id, { title, body, icon: chat.avatarUrl || undefined, url: '#/chat/' + chat.id, type: 'invite' })
         } catch (e) {
           /* best effort */
         }
@@ -189,6 +189,7 @@ export async function notifyChannelPost({ channel, text }) {
       title: channel.title || 'WASL',
       body,
       url: '#/channel/' + channel.id,
+      type: 'post',
     })
   } catch (e) {
     /* best effort */
@@ -210,7 +211,7 @@ export async function notifyStoryOwner({ story, me, kind, text }) {
       kind === 'reaction'
         ? ar() ? `${who} تفاعل مع حالتك ${text || ''}`.trim() : `${who} reacted to your story ${text || ''}`.trim()
         : ar() ? `${who}: ${String(text || '').slice(0, 90)}` : `${who}: ${String(text || '').slice(0, 90)}`
-    await push.send(story.userId, { title: ar() ? 'وصل · حالتك' : 'WASL · your story', body, url: '#/stories' })
+    await push.send(story.userId, { title: ar() ? 'وصل · حالتك' : 'WASL · your story', body, url: '#/stories', type: 'story' })
   } catch (e) {
     /* best effort */
   }
@@ -238,6 +239,7 @@ export async function notifyReaction({ chat, message, me, emoji }) {
       body,
       icon: me.avatarUrl || undefined,
       url: '#/chat/' + chat.id,
+      type: 'reaction',
     })
   } catch (e) {
     /* best effort */
@@ -267,6 +269,7 @@ export async function notifyMessageRequest({ me, targetId, note }) {
       body,
       icon: me.avatarUrl || undefined,
       url: '#/requests',
+      type: 'request',
     })
   } catch (e) {
     /* best effort */
@@ -285,6 +288,7 @@ export async function notifyRequestAccepted({ me, requesterId }) {
       body: ar() ? `${who} قبل طلب المراسلة — يمكنك الكلام الآن` : `${who} accepted your message request`,
       icon: me.avatarUrl || undefined,
       url: '#/chats',
+      type: 'request',
     })
   } catch (e) {
     /* best effort */
@@ -325,4 +329,24 @@ export async function enablePush() {
 export async function sendTestPush(title, body) {
   const res = await push.send(null, { title, body, url: '#/chats' })
   return res || { sent: 0, failed: 0 }
+}
+
+/** Someone followed you. */
+export async function notifyFollow({ me, targetId }) {
+  try {
+    if (!me || !targetId || targetId === me.id) return
+    const pref = await prefsFor([targetId])
+    const who = me.displayName || 'WASL'
+    await push.send(targetId, {
+      title: ar() ? 'وصل · متابع جديد' : 'WASL · new follower',
+      body: ar() ? `${who} بدأ بمتابعتك` : `${who} started following you`,
+      icon: me.avatarUrl || undefined,
+      url: '#/u/' + me.id,
+      type: 'follow',
+      key: 'follow_' + me.id,
+    })
+    void pref
+  } catch (e) {
+    /* best effort */
+  }
 }

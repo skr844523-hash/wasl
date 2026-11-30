@@ -188,6 +188,27 @@
             ".write": "auth != null && (auth.uid === $uid || (newData.val() === true && root.child('groups').child(root.child('shared').child('wasl_chats').child($cid).child('_g').val()).child('members').child(auth.uid).exists() && root.child('groups').child(root.child('shared').child('wasl_chats').child($cid).child('_g').val()).child('members').child($uid).exists()))"
           }
         }
+      },
+      "wasl_follows": {
+        ".read": "auth != null && ((query.orderByChild === 'followerId' || query.orderByChild === 'targetId') && query.equalTo !== null)",
+        ".indexOn": [
+          "followerId",
+          "targetId"
+        ],
+        "$id": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('followerId').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('followerId').val() === auth.uid))"
+        }
+      },
+      "wasl_inbox": {
+        ".read": "auth != null && query.orderByChild === 'userId' && query.equalTo === auth.uid",
+        ".indexOn": [
+          "userId"
+        ],
+        "$id": {
+          ".read": "auth != null && data.child('userId').val() === auth.uid",
+          ".write": "auth != null && ((!data.exists() && newData.child('from').val() === auth.uid) || (data.exists() && data.child('userId').val() === auth.uid) || (data.exists() && data.child('from').val() === auth.uid && newData.child('from').val() === auth.uid && newData.child('userId').val() === data.child('userId').val()))"
+        }
       }
     }
   }

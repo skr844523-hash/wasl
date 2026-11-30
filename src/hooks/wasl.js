@@ -27,6 +27,8 @@ export const C = {
   pins: 'wasl_pins',
   settings: 'wasl_app',
   subs: 'wasl_subs',
+  follows: 'wasl_follows',
+  inbox: 'wasl_inbox',
 }
 
 /* ───────── app-wide settings (one public row, written by the owner only) ───────── */

@@ -186,8 +186,7 @@ async function writeRow(root, data, id, { isUpdate = false, meta = {} } = {}) {
   try { exists = (await get(rowRef)).val() } catch { /* rules deny reads of rows that do not exist yet */ }
   await set(rowRef, { ...(body || {}), _cr: (exists && exists._cr) || uid(), createdAt: (exists && exists.createdAt) || now, updatedAt: now })
   if (root.endsWith('/wasl_chats') && body && Array.isArray(body.members)) await indexChatMembers(key, body.members)
-  const snap = await get(rowRef)
-  return { id: key, ...(snap.val() || {}) }
+  try { const snap = await get(rowRef); return { id: key, ...(snap.val() || {}) } } catch { return { id: key, ...(body || {}) } }
 }
 
 const pickWrite = (o) => { const out = {}; if (o && typeof o === 'object') for (const k of WRITE_KEYS) if (o[k] !== undefined) out[k] = o[k]; return out }

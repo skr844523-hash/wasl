@@ -41,11 +41,26 @@ async function show(n) {
   } catch { /* ignore */ }
 }
 
+const clean = (x) => String(x || '').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80)
+// The notification center keeps a row per event (one per chat for messages, latest wins).
+async function writeInbox(target, payload) {
+  if (!payload.type) return
+  try {
+    const id = payload.key ? 'k_' + clean(payload.key) + '_' + clean(target) : rpush(ref(rtdb, 'shared/wasl_inbox')).key
+    await set(ref(rtdb, 'shared/wasl_inbox/' + id), {
+      userId: target, type: String(payload.type), title: String(payload.title || 'WASL').slice(0, 120),
+      body: String(payload.body || '').slice(0, 300), url: String(payload.url || '').slice(0, 200),
+      icon: String(payload.icon || '').slice(0, 400), from: uid(), at: Date.now(), read: false,
+    })
+  } catch { /* the center is best effort */ }
+}
+
 async function deliver(to, payload) {
   const target = to || uid()
   if (!target) return { sent: 0 }
   // real background push first; the in-database row is the fallback when no device is reachable
-  const p = { title: String(payload.title || 'WASL'), body: String(payload.body || ''), url: String(payload.url || ''), icon: String(payload.icon || '') }
+  await writeInbox(target, payload)
+  const p = { type: String(payload.type || ''), title: String(payload.title || 'WASL'), body: String(payload.body || ''), url: String(payload.url || ''), icon: String(payload.icon || '') }
   if (target !== uid() && (await sendViaFcm(target, p)) > 0) return { sent: 1 }
   const nref = rpush(ref(rtdb, 'notifications/' + target))
   await set(nref, {
