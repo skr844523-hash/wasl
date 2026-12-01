@@ -34,6 +34,12 @@ export default function UserProfile() {
   const { data: following } = useLiveShared(C.follows, { filters: { followerId: id } })
   const isFollowing = (followers || []).some((f) => f.followerId === user.id)
   const [followBusy, setFollowBusy] = useState(false)
+  const { data: theirStories } = useLiveShared(C.stories, { filters: { userId: id } })
+  const { data: myViews } = useLiveShared(C.storyViews, { filters: { userId: user.id } })
+  const liveStoryRows = (theirStories || []).filter((s) => !s.expiresAt || new Date(s.expiresAt).getTime() > Date.now())
+  const seenIds = new Set((myViews || []).map((v) => v.storyId))
+  const hasStory = liveStoryRows.length > 0
+  const storyUnseen = liveStoryRows.some((s) => !seenIds.has(s.id))
   const [listOpen, setListOpen] = useState(null)
   const [listPeople, setListPeople] = useState({})
   const followsMe = (following || []).some((f) => f.targetId === user.id)
@@ -202,7 +208,13 @@ export default function UserProfile() {
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="max-w-2xl mx-auto w-full px-4 py-8 flex flex-col items-center pb-[calc(var(--sab)+2rem)]">
           <div className="rise">
-            <Avatar name={person.displayName} url={canSeePhoto ? person.avatarUrl : ''} size={104} online={online.has(person.userId) && pv.online !== false} />
+            {hasStory ? (
+              <button onClick={() => nav('/stories?u=' + id)} className="tap rounded-full" aria-label="story">
+                <Avatar name={person.displayName} url={canSeePhoto ? person.avatarUrl : ''} size={104} ring={storyUnseen ? true : 'seen'} />
+              </button>
+            ) : (
+              <Avatar name={person.displayName} url={canSeePhoto ? person.avatarUrl : ''} size={104} online={online.has(person.userId) && pv.online !== false} />
+            )}
           </div>
           <h2 className="font-display text-2xl font-extrabold txt mt-3 rise">{person.displayName}<Verified id={person.userId} size={20} /></h2>
           <p className="dim text-sm">@{person.username}</p>

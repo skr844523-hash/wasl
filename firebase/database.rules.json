@@ -142,7 +142,10 @@
         ".read": "auth != null",
         "$id": {
           ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && (!newData.exists() || data.child('userId').val() === auth.uid)))"
-        }
+        },
+        ".indexOn": [
+          "userId"
+        ]
       },
       "wasl_story_views": {
         ".read": "auth != null",
@@ -150,7 +153,8 @@
           ".write": "auth != null && ((!data.exists() && newData.child('userId').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('userId').val() === auth.uid))"
         },
         ".indexOn": [
-          "storyId"
+          "storyId",
+          "userId"
         ]
       },
       "wasl_story_likes": {
