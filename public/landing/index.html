@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>وصل · WASL — دردشة عربية سريعة</title>
+<meta name="description" content="وصل: تطبيق دردشة عربي أولاً — محادثات وجروبات وقنوات وحالات وملصقات، سريع وخصوصيتك أولاً. WASL is an Arabic-first chat app.">
+<style>
+  :root { --bg:#0a0f0e; --card:#101a17; --line:#1e2b27; --txt:#e8f0ed; --dim:#8fa39c; --brand:#10b981; --brand2:#0d9488 }
+  * { box-sizing:border-box; margin:0; padding:0 }
+  body { background:var(--bg); color:var(--txt); font-family:"Segoe UI", Tahoma, system-ui, sans-serif; line-height:1.7 }
+  .wrap { max-width:880px; margin:0 auto; padding:0 20px }
+  header { display:flex; align-items:center; justify-content:space-between; padding:18px 0 }
+  .logo { font-size:26px; font-weight:800 }
+  .logo span { color:var(--brand) }
+  .langbtn { background:var(--card); border:1px solid var(--line); color:var(--txt); border-radius:12px; padding:8px 14px; font-size:14px; cursor:pointer }
+  .hero { text-align:center; padding:48px 0 28px }
+  .hero h1 { font-size:34px; font-weight:800; margin-bottom:12px }
+  .hero p { color:var(--dim); font-size:17px; max-width:560px; margin:0 auto 26px }
+  .btns { display:flex; gap:12px; justify-content:center; flex-wrap:wrap }
+  .btn { display:inline-block; padding:14px 26px; border-radius:16px; font-weight:700; font-size:16px; text-decoration:none }
+  .btn-primary { background:linear-gradient(135deg, var(--brand), var(--brand2)); color:#fff }
+  .btn-ghost { background:var(--card); border:1px solid var(--line); color:var(--txt) }
+  .shots { display:flex; gap:14px; justify-content:center; padding:34px 0; flex-wrap:wrap }
+  .shots img { width:230px; border-radius:22px; border:1px solid var(--line); background:var(--card) }
+  .feats { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:14px; padding:10px 0 30px }
+  .feat { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px }
+  .feat h3 { font-size:16px; margin-bottom:6px }
+  .feat p { color:var(--dim); font-size:13.5px }
+  .privacy { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:20px; margin-bottom:30px }
+  .privacy h3 { margin-bottom:8px }
+  .privacy p, .privacy li { color:var(--dim); font-size:14px }
+  .privacy ul { padding-inline-start:20px }
+  footer { text-align:center; color:var(--dim); font-size:13px; padding:0 0 36px }
+  footer a { color:var(--brand); text-decoration:none }
+  [data-en] { display:none }
+  html[lang="en"] [data-en] { display:block }
+  html[lang="en"] [data-ar] { display:none }
+  html[lang="en"] span[data-en], html[lang="en"] a[data-en] { display:inline-block }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo"><span>وصل</span> WASL</div>
+    <button class="langbtn" id="langToggle" onclick="toggleLang()">English</button>
+  </header>
+
+  <section class="hero">
+    <h1 data-ar>دردشة عربية أولاً، سريعة وخصوصيتك فيها أولاً</h1>
+    <h1 data-en>Arabic-first chat, fast and private</h1>
+    <p data-ar>وصل تطبيق مراسلة مصمم للعربي من أول سطر: اتجاه RTL حقيقي، محادثات وجروبات وقنوات، حالات، ملصقات واستطلاعات — كل ده في تطبيق خفيف وسريع.</p>
+    <p data-en>WASL is a messenger designed for Arabic from day one: real RTL, chats, groups and channels, stories, stickers and polls, in a light and fast app.</p>
+    <div class="btns">
+      <a class="btn btn-primary" href="https://github.com/skr844523-hash/wasl/releases/latest/download/WASL.apk" data-ar>حمّل تطبيق أندرويد</a>
+      <a class="btn btn-primary" href="https://github.com/skr844523-hash/wasl/releases/latest/download/WASL.apk" data-en>Download for Android</a>
+      <a class="btn btn-ghost" href="https://wasl-iota-six.vercel.app/" data-ar>جرّب نسخة الويب</a>
+      <a class="btn btn-ghost" href="https://wasl-iota-six.vercel.app/" data-en>Open the web app</a>
+    </div>
+  </section>
+
+  <div class="shots">
+    <img src="shots/218-poll.png" alt="WASL chat with a poll" loading="lazy">
+    <img src="shots/150-chats.png" alt="WASL chats list" loading="lazy">
+    <img src="shots/230-settings-top.png" alt="WASL settings" loading="lazy">
+  </div>
+
+  <section class="feats">
+    <div class="feat" data-ar><h3>محادثات وجروبات وقنوات</h3><p>رسايل فورية، رد وتحويل وتعديل وحذف، تفاعلات وإيصالات قراءة.</p></div>
+    <div class="feat" data-en><h3>Chats, groups and channels</h3><p>Instant messaging with replies, forwards, edit and delete, reactions and read receipts.</p></div>
+    <div class="feat" data-ar><h3>حالات وملصقات</h3><p>انشر حالتك اليومية، وابعت ملصقات جاهزة أو اعمل ملصقاتك — واستورد حزم من تليجرام.</p></div>
+    <div class="feat" data-en><h3>Stories and stickers</h3><p>Share daily stories, send built-in stickers or make your own, and import packs from Telegram.</p></div>
+    <div class="feat" data-ar><h3>استطلاعات وتصويت</h3><p>اعمل استطلاع جوه أي محادثة والنتيجة بتتحدث لحظيًا.</p></div>
+    <div class="feat" data-en><h3>Polls and voting</h3><p>Create a poll inside any chat and watch results update live.</p></div>
+    <div class="feat" data-ar><h3>خصوصية بجد</h3><p>طلبات مراسلة قبل أي محادثة من غريب، تحكم في الظهور وآخر ظهور، وحظر.</p></div>
+    <div class="feat" data-en><h3>Real privacy controls</h3><p>Message requests before strangers can chat, visibility and last-seen controls, and blocking.</p></div>
+    <div class="feat" data-ar><h3>تحديثات تلقائية</h3><p>التطبيق بيحدّث نفسه من جواه، من غير متجر ومن غير خطوات.</p></div>
+    <div class="feat" data-en><h3>Built-in updates</h3><p>The app updates itself from inside, no store and no extra steps.</p></div>
+    <div class="feat" data-ar><h3>خفيف وسريع</h3><p>واجهة عربية RTL من التصميم الأول، شغالة على الموبايل والويب.</p></div>
+    <div class="feat" data-en><h3>Light and fast</h3><p>A true Arabic RTL interface by design, working on phone and web.</p></div>
+  </section>
+
+  <section class="privacy">
+    <h3 data-ar>ملاحظة الخصوصية</h3>
+    <h3 data-en>Privacy note</h3>
+    <ul data-ar>
+      <li>حسابك ورسايلك محفوظين على مشروع Firebase خاص بمطوّر التطبيق (بنية Google).</li>
+      <li>مفيش إعلانات ومفيش بيع بيانات ومفيش تتبع لطرف ثالث.</li>
+      <li>تقدر تحكم مين يشوف صورتك ونبذتك وآخر ظهور، ومين يقدر يراسلك، من الإعدادات.</li>
+      <li>الكود مفتوح المصدر على GitHub وتقدر تراجعه بنفسك.</li>
+    </ul>
+    <ul data-en>
+      <li>Your account and messages are stored on the developer's own Firebase project (Google infrastructure).</li>
+      <li>No ads, no data selling, no third-party trackers.</li>
+      <li>You control who sees your photo, bio and last seen, and who can message you, from Settings.</li>
+      <li>The code is open source on GitHub for you to review.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <span data-ar>وصل · مفتوح المصدر على </span><span data-en>WASL · open source on </span>
+    <a href="https://github.com/skr844523-hash/wasl">GitHub</a>
+    <span data-ar> · صُنع في مصر 🇪🇬</span><span data-en> · made in Egypt 🇪🇬</span>
+  </footer>
+</div>
+<script>
+  function toggleLang() {
+    var en = document.documentElement.lang === 'en'
+    document.documentElement.lang = en ? 'ar' : 'en'
+    document.documentElement.dir = en ? 'rtl' : 'ltr'
+    document.getElementById('langToggle').textContent = en ? 'English' : 'عربي'
+  }
+</script>
+</body>
+</html>
