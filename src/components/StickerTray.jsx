@@ -30,7 +30,11 @@ export default function StickerTray({ onSend }) {
       try {
         const r = await importTelegramPack(tgName, (a, b) => setNote((ar ? 'تم ' : 'Added ') + a + ' / ' + b))
         setLib(loadLib())
-        if (r.added) { setLink(''); setAdd(false); setNote(''); } else setNote(ar ? 'مفيش ملصقات قابلة للاستيراد في الحزمة دي.' : 'Nothing importable in this pack.')
+        if (r.added) setLink('')
+        const parts = [ar ? `تم استيراد ${r.added} من ${r.total}` : `Imported ${r.added} of ${r.total}`]
+        if (r.animated) parts.push(ar ? `اتخطى ${r.animated} متحرك (مش مدعوم)` : `${r.animated} animated skipped (unsupported)`)
+        if (r.failed) parts.push(ar ? `فشل ${r.failed}` : `${r.failed} failed`)
+        setNote(parts.join(' · '))
       } catch (e) {
         console.error('tgimport', String(e && e.message))
         setNote(String(e && e.message) === 'NOT_CONFIGURED' ? (ar ? 'استيراد تيليجرام لسه مش متفعّل.' : 'Telegram import is not set up yet.') : (ar ? 'تعذر قراءة الحزمة. اتأكد من اللينك.' : 'Could not read that pack. Check the link.'))

@@ -111,19 +111,21 @@ async function tgCall(payload, wantBlob) {
 
 export async function importTelegramPack(name, onProgress) {
   const set = await tgCall({ pack: name })
-  const items = (set.items || []).filter((x) => x.ok)
-  let added = 0, skipped = (set.items || []).length - items.length
+  const all = set.items || []
+  const items = all.filter((x) => x.ok)
+  const animated = all.length - items.length
+  let added = 0, failed = 0
   for (let i = 0; i < items.length; i++) {
     try {
       const blob = await tgCall({ file: items[i].id }, true)
       let url, video = false
       if (blob.type === 'video/webm') { url = await uploadSticker(new File([blob], 'sticker.webm', { type: 'video/webm' })); video = true }
       else if (/^image\//.test(blob.type)) url = await uploadSticker(await cleanImage(blob))
-      else { skipped += 1; continue }
+      else { failed += 1; if (onProgress) onProgress(added, items.length); continue }
       addToLib({ url, sound: '', video })
       added += 1
-      if (onProgress) onProgress(added, items.length)
-    } catch (e) { skipped += 1 }
+    } catch (e) { failed += 1 }
+    if (onProgress) onProgress(added, items.length)
   }
-  return { added, skipped, title: set.title || name }
+  return { added, skipped: animated + failed, animated, failed, total: all.length, title: set.title || name }
 }
