@@ -7,6 +7,7 @@ import { PUSH_API } from '../sdk/fcm'
 import { uploadMedia } from './wasl'
 
 export const STICKER_API = PUSH_API.replace('/push', '/sticker')
+export const TELEGRAM_API = PUSH_API.replace('/push', '/telegram')
 const KEY = 'wasl_stickers_v1'
 
 export const BUILTIN = ['😂', '😍', '🥰', '😎', '🤩', '😭', '😡', '🥺', '🤔', '🙄', '😴', '🤯', '👍', '👏', '🙏', '💪', '❤️', '💚', '🔥', '🎉', '✨', '💯', '🌹', '🕌']
@@ -18,7 +19,7 @@ export function saveLib(list) { try { localStorage.setItem(KEY, JSON.stringify(l
 export function addToLib(item) {
   const list = loadLib()
   if (list.some((x) => x.url === item.url)) return list
-  const next = [{ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: item.url, sound: item.sound || '' }, ...list]
+  const next = [{ id: 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), url: item.url, sound: item.sound || '', video: !!item.video }, ...list]
   saveLib(next)
   return next
 }
@@ -90,4 +91,39 @@ export async function importFromUrl(link, onProgress) {
     } catch { /* skip a bad item */ }
   }
   return added
+}
+
+/* Telegram pack link (t.me/addstickers/NAME): the server holds the bot token; only static stickers come through */
+export function telegramPackName(link) {
+  const m = /^(?:https?:\/\/)?(?:t|telegram)\.me\/addstickers\/([A-Za-z0-9_]{1,64})\/?(?:[?#].*)?$/i.exec(String(link).trim()) || /^tg:\/\/addstickers\?set=([A-Za-z0-9_]{1,64})/i.exec(String(link).trim())
+  return m ? m[1] : ''
+}
+
+async function tgCall(payload, wantBlob) {
+  const u = fauth.currentUser
+  if (!u) throw new Error('AUTH')
+  const token = await u.getIdToken()
+  const res = await fetch(TELEGRAM_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) })
+  if (res.status === 501) throw new Error('NOT_CONFIGURED')
+  if (!res.ok) throw new Error('REFUSED')
+  return wantBlob ? res.blob() : res.json()
+}
+
+export async function importTelegramPack(name, onProgress) {
+  const set = await tgCall({ pack: name })
+  const items = (set.items || []).filter((x) => x.ok)
+  let added = 0, skipped = (set.items || []).length - items.length
+  for (let i = 0; i < items.length; i++) {
+    try {
+      const blob = await tgCall({ file: items[i].id }, true)
+      let url, video = false
+      if (blob.type === 'video/webm') { url = await uploadSticker(new File([blob], 'sticker.webm', { type: 'video/webm' })); video = true }
+      else if (/^image\//.test(blob.type)) url = await uploadSticker(await cleanImage(blob))
+      else { skipped += 1; continue }
+      addToLib({ url, sound: '', video })
+      added += 1
+      if (onProgress) onProgress(added, items.length)
+    } catch (e) { skipped += 1 }
+  }
+  return { added, skipped, title: set.title || name }
 }

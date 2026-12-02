@@ -46,7 +46,7 @@ function StickerBubble({ m }) {
   if (m.mediaUrl) {
     return (
       <button onClick={play} className="relative block tap" aria-label="sticker">
-        <img src={m.mediaUrl} alt="" className="w-36 h-36 object-contain" loading="lazy" />
+        {m.mime === 'video/webm' ? <video src={m.mediaUrl} muted loop autoPlay playsInline className="w-36 h-36 object-contain" /> : <img src={m.mediaUrl} alt="" className="w-36 h-36 object-contain" loading="lazy" />}
         {m.mediaName ? <span className={'absolute bottom-0 end-0 rounded-full px-1.5 py-0.5 text-[11px] text-white ' + (on ? 'bg-emerald-500' : 'bg-black/55')}>{on ? '🔊' : '▶'}</span> : null}
       </button>
     )
@@ -646,7 +646,7 @@ export default function ChatRoom() {
     if (!chat) return
     if (suspended) { showToast(t('accountSuspended')); return }
     try {
-      await sendMessage(chat, me, { type: 'sticker', text: st.text || '', mediaUrl: st.mediaUrl || '', mediaName: st.mediaName || '', mime: st.mediaUrl ? 'image/*' : '' })
+      await sendMessage(chat, me, { type: 'sticker', text: st.text || '', mediaUrl: st.mediaUrl || '', mediaName: st.mediaName || '', mime: st.mediaUrl ? (st.video ? 'video/webm' : 'image/*') : '' })
     } catch (e) { showToast(t('error')) }
   }
 

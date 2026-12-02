@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Plus, Link2, Image as ImageIcon, Music, Loader2, Trash2, Volume2, X } from 'lucide-react'
 import { useI18n } from '../hooks/ui'
-import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl } from '../hooks/stickers'
+import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramPackName, importTelegramPack } from '../hooks/stickers'
 
 export default function StickerTray({ onSend }) {
   const { lang } = useI18n()
@@ -24,6 +24,19 @@ export default function StickerTray({ onSend }) {
   }
   const saveLink = async () => {
     const u = link.trim()
+    const tgName = telegramPackName(u)
+    if (tgName) {
+      setBusy(true); setNote('')
+      try {
+        const r = await importTelegramPack(tgName, (a, b) => setNote((ar ? 'تم ' : 'Added ') + a + ' / ' + b))
+        setLib(loadLib())
+        if (r.added) { setLink(''); setAdd(false); setNote(''); } else setNote(ar ? 'مفيش ملصقات قابلة للاستيراد في الحزمة دي.' : 'Nothing importable in this pack.')
+      } catch (e) {
+        console.error('tgimport', String(e && e.message))
+        setNote(String(e && e.message) === 'NOT_CONFIGURED' ? (ar ? 'استيراد تيليجرام لسه مش متفعّل.' : 'Telegram import is not set up yet.') : (ar ? 'تعذر قراءة الحزمة. اتأكد من اللينك.' : 'Could not read that pack. Check the link.'))
+      } finally { setBusy(false) }
+      return
+    }
     if (!/^https:\/\//i.test(u)) { setNote(ar ? 'اللينك لازم يبدأ بـ https://' : 'The link must start with https://'); return }
     setBusy(true); setNote('')
     try {
@@ -53,8 +66,8 @@ export default function StickerTray({ onSend }) {
           <div className="grid grid-cols-4 gap-2">
             {lib.map((s) => (
               <div key={s.id} className="relative">
-                <button onClick={() => (edit ? null : onSend({ mediaUrl: s.url, mediaName: s.sound || '' }))} className="w-full aspect-square rounded-xl overflow-hidden tap">
-                  <img src={s.url} alt="" className="w-full h-full object-contain" loading="lazy" />
+                <button onClick={() => (edit ? null : onSend({ mediaUrl: s.url, mediaName: s.sound || '', video: !!s.video }))} className="w-full aspect-square rounded-xl overflow-hidden tap">
+                  {s.video ? <video src={s.url} muted loop autoPlay playsInline className="w-full h-full object-contain" /> : <img src={s.url} alt="" className="w-full h-full object-contain" loading="lazy" />}
                 </button>
                 {s.sound && <Volume2 size={13} className="absolute bottom-1 end-1 text-white drop-shadow" />}
                 {edit && <button onClick={() => setLib(removeFromLib(s.id))} className="absolute -top-1 -end-1 bg-red-500 rounded-full p-1" aria-label="delete"><Trash2 size={11} className="text-white" /></button>}
