@@ -31,37 +31,37 @@ body {
   --sar: env(safe-area-inset-right, 0px);
 
   /* default: deep charcoal + emerald */
-  --bg: #060a09;
-  --surface: #0f1614;
-  --surface2: #17211e;
-  --line: #223029;
-  --text: #eaf3ef;
-  --dim: #8aa39b;
-  --brand: #10b981;
-  --brand-2: #2dd4bf;
-  --bubble-me: #0e3c30;
-  --bubble-them: #17211e;
-  --glow: 16 185 129;
+  --bg: #070d11;
+  --surface: #0f1a1f;
+  --surface2: #182730;
+  --line: #243742;
+  --text: #edf5f6;
+  --dim: #8fa9b2;
+  --brand: #14c78f;
+  --brand-2: #22c8e0;
+  --bubble-me: #0d4a3f;
+  --bubble-them: #182730;
+  --glow: 20 199 143;
 
-  --color-bg: 6 10 9;
-  --color-primary: 16 185 129;
-  --color-secondary: 45 212 191;
+  --color-bg: 7 13 17;
+  --color-primary: 20 199 143;
+  --color-secondary: 34 200 224;
 }
 
 :root[data-theme='light'] {
-  --bg: #f1f6f4;
+  --bg: #eff5f7;
   --surface: #ffffff;
-  --surface2: #e8f0ec;
-  --line: #d7e3de;
+  --surface2: #e6eff2;
+  --line: #d5e3e8;
   --text: #07130f;
   --dim: #5b7168;
   --brand: #059669;
   --brand-2: #0d9488;
-  --bubble-me: #d3f3e4;
+  --bubble-me: #cdf2e3;
   --bubble-them: #ffffff;
   --glow: 5 150 105;
 
-  --color-bg: 241 246 244;
+  --color-bg: 239 245 247;
   --color-primary: 5 150 105;
   --color-secondary: 13 148 136;
 }
@@ -86,6 +86,8 @@ body {
 .brand-txt { color: var(--brand); }
 .brand-bg { background: var(--brand); }
 .hairline { border: 1px solid var(--line); }
+.surface { box-shadow: 0 1px 0 rgba(255,255,255,.02); }
+.brand-grad { box-shadow: 0 6px 18px -8px rgb(var(--glow) / .65); }
 
 .brand-grad {
   background-image: linear-gradient(135deg, var(--brand) 0%, var(--brand-2) 100%);
@@ -129,8 +131,8 @@ body {
 }
 .wall-plain { background-color: var(--bg); background-image: none; }
 
-.bubble-me { background: var(--bubble-me); }
-.bubble-them { background: var(--bubble-them); }
+.bubble-me { background: linear-gradient(160deg, var(--bubble-me), color-mix(in srgb, var(--bubble-me) 82%, var(--brand-2))); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+.bubble-them { background: var(--bubble-them); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 
 /* ── interaction ── */
 .tap { transition: transform .12s ease, background-color .16s ease, opacity .16s ease; }
