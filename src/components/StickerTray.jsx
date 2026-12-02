@@ -67,7 +67,7 @@ export default function StickerTray({ onSend }) {
             {lib.map((s) => (
               <div key={s.id} className="relative">
                 <button onClick={() => (edit ? null : onSend({ mediaUrl: s.url, mediaName: s.sound || '', video: !!s.video }))} className="w-full aspect-square rounded-xl overflow-hidden tap">
-                  {s.video ? <video src={s.url} muted loop autoPlay playsInline className="w-full h-full object-contain" /> : <img src={s.url} alt="" className="w-full h-full object-contain" loading="lazy" />}
+                  {s.video ? <video src={s.url} muted loop autoPlay playsInline disablePictureInPicture className="w-full h-full object-contain pointer-events-none" /> : <img src={s.url} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />}
                 </button>
                 {s.sound && <Volume2 size={13} className="absolute bottom-1 end-1 text-white drop-shadow" />}
                 {edit && <button onClick={() => setLib(removeFromLib(s.id))} className="absolute -top-1 -end-1 bg-red-500 rounded-full p-1" aria-label="delete"><Trash2 size={11} className="text-white" /></button>}
