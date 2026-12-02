@@ -279,7 +279,7 @@ export default function Stories() {
       await sendMessage(
         chat,
         { id: user.id, displayName: profile?.displayName || '', avatarUrl: profile?.avatarUrl || '' },
-        { type: 'text', text: body },
+        { type: 'text', text: '↩️ ' + (lang === 'ar' ? 'رد على حالتك' : 'Replied to your story') + ' (' + (currentStory.type === 'image' ? '📷 ' : '') + String(currentStory.text || '').slice(0, 40) + ')\n' + body },
       )
       setReply('')
       notify(t('storyReplySent'))
@@ -600,13 +600,13 @@ export default function Stories() {
               </>
             ) : (
               <>
-                {reactOpen && (
-                  <div className="flex flex-wrap gap-1 justify-center pb-2 fade">
+                {true && (
+                  <div className="flex gap-0.5 justify-between pb-2">
                     {REACTS.map((e) => (
                       <button
                         key={e}
                         onClick={() => react(e)}
-                        className={'text-2xl p-1.5 rounded-xl tap ' + (myReaction && myReaction.emoji === e ? 'bg-white/25' : 'bg-white/10')}
+                        className={'text-[22px] p-1.5 rounded-xl tap ' + (myReaction && myReaction.emoji === e ? 'bg-white/25' : 'bg-white/10')}
                       >
                         {e}
                       </button>
@@ -665,6 +665,7 @@ export default function Stories() {
                 <span className="block txt text-sm truncate">{people[v.userId]?.displayName || (lang === 'ar' ? 'مستخدم وصل' : 'WASL user')}</span>
                 {people[v.userId]?.username ? <span className="block dim text-[11px] truncate">@{people[v.userId].username}</span> : null}
               </span>
+              {(() => { const l = currentStory ? likesOf(currentStory.id).find((x) => x.userId === v.userId) : null; return l ? <span className="text-lg shrink-0">{l.emoji}</span> : null })()}
               <span className="dim text-[10.5px] shrink-0">{timeLabel(v.createdAt, lang)}</span>
             </div>
           ))}
