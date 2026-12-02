@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, X, Trash2, Eye, Image as ImageIcon, Type, Loader2, ChevronLeft, ChevronRight, Send,
-  Smile, EyeOff, BellOff, Check,
+  Smile, EyeOff, BellOff, Check, Share2,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
+import { shareText, withFooter } from '../hooks/invite'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { db } from '../sdk/db'
@@ -529,6 +530,9 @@ export default function Stories() {
                   <EyeOff size={18} className="text-white/80" />
                 </button>
               )}
+              <button onClick={() => { setPaused(true); shareText(lang, withFooter(lang, currentStory.type === 'image' ? (currentStory.text ? currentStory.text + '\n' : '') + currentStory.mediaUrl : currentStory.text || '')).finally(() => setPaused(false)) }} className="p-2" aria-label={t('shareStory')}>
+                <Share2 size={18} className="text-white/80" />
+              </button>
               <button onClick={() => setViewer(null)} className="p-2" aria-label={t('close')}>
                 <X size={22} className="text-white" />
               </button>

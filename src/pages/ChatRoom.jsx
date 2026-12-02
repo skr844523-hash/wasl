@@ -6,6 +6,7 @@ import {
   Loader2, Users, UserPlus, ShieldCheck, LogOut, Ban, Play, Pause, Clock, Lock, Pin, Star,
   Share2, Languages, Sparkles, BarChart3, Phone, Video as VideoIcon, PhoneMissed,
 } from 'lucide-react'
+import { shareText, withFooter } from '../hooks/invite'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { PersonSearch } from '../components/Compose'
@@ -696,6 +697,14 @@ export default function ChatRoom() {
     await toggleReaction(chat, m, me, emoji)
   }
 
+  const shareMsg = async (m) => {
+    setActionMsg(null)
+    const body = m.text || m.mediaUrl || ''
+    if (!body) return
+    const r = await shareText(lang, withFooter(lang, m.text ? m.text : m.mediaUrl))
+    if (r === 'copied') showToast(t('copied'))
+  }
+
   const copyText = async (m) => {
     try { await navigator.clipboard.writeText(m.text || '') } catch (e) { /* ignore */ }
     setActionMsg(null)
@@ -1244,6 +1253,9 @@ export default function ChatRoom() {
                 <>
                   <button onClick={() => copyText(actionMsg)} className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl surface-2 tap txt">
                     <Copy size={17} /> {t('copy')}
+                  </button>
+                  <button onClick={() => shareMsg(actionMsg)} className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl surface-2 tap txt">
+                    <Share2 size={17} /> {t('shareMsg')}
                   </button>
                   {appSettings.aiTranslate ? (
                     <button onClick={() => doTranslate(actionMsg)} className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl surface-2 tap txt">

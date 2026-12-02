@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Search, Check, X, Camera, Share2, ScanLine } from 'lucide-react'
 import QrScan, { parseProfileLink } from './QrScan'
 import { useLiveShared } from '../sdk/useLive'
-import { shareInvite } from '../hooks/invite'
+import { shareInvite, inviteText, openWhatsApp } from '../hooks/invite'
+import { toInternational } from '../hooks/phonebook'
 import Avatar from './Avatar'
 import Sheet from './Sheet'
 import { db } from '../sdk/db'
@@ -135,6 +136,7 @@ export function PersonSearch({ onPick, excludeIds = [], placeholder }) {
 export function NewChatSheet({ open, onClose }) {
   const { t, lang } = useI18n()
   const [note, setNote] = useState('')
+  const [waNum, setWaNum] = useState('')
   const { user, profile } = useSession()
   const nav = useNavigate()
   const [busy, setBusy] = useState(false)
@@ -170,6 +172,13 @@ export function NewChatSheet({ open, onClose }) {
       >
         <Share2 size={18} /> {t('inviteFriends')}
       </button>
+      <div className="mt-3 surface-2 border border-line rounded-2xl p-3">
+        <p className="txt text-sm font-semibold mb-2">{t('waInviteTitle')}</p>
+        <div className="flex gap-2">
+          <input value={waNum} onChange={(e) => setWaNum(e.target.value)} inputMode="tel" dir="ltr" placeholder={t('waNumber')} className="flex-1 min-w-0 bg-transparent border border-line rounded-xl px-3 py-2 txt outline-none text-sm" />
+          <button type="button" disabled={waNum.replace(/\D/g, '').length < 7} onClick={() => openWhatsApp(toInternational(waNum), inviteText(lang, profile && profile.username))} className="brand-bg text-white font-bold rounded-xl px-3 text-sm tap disabled:opacity-40">{t('waInviteBtn')}</button>
+        </div>
+      </div>
       {note && <p className="text-center dim text-sm mt-2">{note}</p>}
       {busy && <p className="text-center dim text-sm mt-3">{t('loading')}</p>}
       {err && <p className="text-center text-red-400 text-sm mt-3">{err}</p>}
