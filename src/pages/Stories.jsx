@@ -7,6 +7,7 @@ import { useSearchParams } from 'react-router-dom'
 import { shareText, withFooter } from '../hooks/invite'
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
+import StoryEditor from '../components/StoryEditor'
 import { db } from '../sdk/db'
 import { useLive, useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
@@ -16,7 +17,12 @@ import {
 } from '../hooks/wasl'
 import { notifyStoryOwner } from '../hooks/notify'
 
-const BGS = ['#0f3d31', '#1e293b', '#4c1d95', '#7c2d12', '#0c4a6e', '#134e4a']
+const BGS = [
+  '#0f3d31', '#1e293b', '#4c1d95', '#7c2d12', '#0c4a6e', '#134e4a',
+  'linear-gradient(135deg,#f97316,#ec4899)', 'linear-gradient(135deg,#06b6d4,#3b82f6)',
+  'linear-gradient(135deg,#22c55e,#0f766e)', 'linear-gradient(135deg,#a855f7,#6366f1)',
+  'linear-gradient(135deg,#facc15,#ef4444)', 'linear-gradient(135deg,#111827,#4b5563)',
+]
 const STORY_MS = 6000
 const REACTS = ['❤️', '😂', '🔥', '👏', '😮', '💚', '🌹', '🙏']
 
@@ -45,6 +51,7 @@ export default function Stories() {
   const [people, setPeople] = useState({})
   const [now, setNow] = useState(Date.now())
   const fileRef = useRef(null)
+  const [editFiles, setEditFiles] = useState(null)
 
   const { data: stories, loading } = useLiveShared(C.stories, { order: '-createdAt', limit: 150 })
   const { data: views } = useLiveShared(C.storyViews, { limit: 600 })
@@ -134,17 +141,20 @@ export default function Stories() {
     } catch (e) { notify(t('error')) } finally { setBusy(false) }
   }
 
-  const publishPhoto = async (file) => {
-    if (!file) return
-    setBusy(true)
+  const publishEdited = async (outs) => {
     try {
-      const up = await uploadMedia(file)
-      await addStory(profile, { type: 'image', mediaUrl: up.url, text: caption.trim() })
+      for (const o of outs) {
+        const file = new File([o.blob], 'story.jpg', { type: 'image/jpeg' })
+        const up = await uploadMedia(file, { compress: false })
+        await addStory(profile, { type: 'image', mediaUrl: up.url, text: o.caption })
+      }
+      setEditFiles(null)
       setAddOpen(false)
       setCaption('')
     } catch (e) {
       notify(e.code === 'TOO_LARGE' ? t('tooLarge') : t('error'))
-    } finally { setBusy(false) }
+      throw e
+    }
   }
 
   const openViewer = (userId) => {
@@ -445,8 +455,9 @@ export default function Stories() {
           ref={fileRef}
           type="file"
           accept="image/*"
+          multiple
           className="hidden"
-          onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) publishPhoto(f) }}
+          onChange={(e) => { const fs = Array.from(e.target.files || []).slice(0, 10); e.target.value = ''; if (fs.length) setEditFiles(fs) }}
         />
 
         {mode === 'text' ? (
@@ -461,7 +472,7 @@ export default function Stories() {
               placeholder={t('storyText')}
               className="w-full surface-2 border border-line rounded-2xl px-3 py-3 txt outline-none"
             />
-            <div className="flex gap-2 mt-3">
+            <div className="flex gap-2 mt-3 flex-wrap">
               {BGS.map((c) => (
                 <button
                   key={c}
@@ -478,13 +489,6 @@ export default function Stories() {
           </>
         ) : (
           <>
-            <input
-              value={caption}
-              onChange={(e) => setCaption(e.target.value)}
-              placeholder={t('addCaption')}
-              maxLength={140}
-              className="w-full surface-2 border border-line rounded-2xl px-3 py-3 txt outline-none"
-            />
             <div className="text-center py-6">
               {busy ? (
                 <p className="dim text-sm flex items-center justify-center gap-2"><Loader2 size={15} className="animate-spin" /> {t('loading')}</p>
@@ -498,6 +502,7 @@ export default function Stories() {
         )}
         <p className="dim text-[11px] text-center mt-3 leading-relaxed">{t('storyNote')}</p>
       </Sheet>
+      {editFiles && <StoryEditor files={editFiles} onCancel={() => setEditFiles(null)} onPost={publishEdited} />}
 
       {/* ───── viewer ───── */}
       {viewer && currentStory && activeGroup && (
