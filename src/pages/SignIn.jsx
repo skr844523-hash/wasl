@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Loader2, MessageSquare, Zap, ShieldCheck, Mail, Lock, User, Eye, EyeOff } from 'lucide-react'
+import { Loader2, MessageSquare, Zap, ShieldCheck, Mail, Lock, User, Eye, EyeOff, Download } from 'lucide-react'
 import { auth } from '../sdk/auth'
 import { useI18n } from '../hooks/ui'
 import { LogoMark, Wordmark } from '../components/Logo'
@@ -198,6 +198,15 @@ export default function SignIn() {
           </button>
 
           <p className="dim text-[11px] text-center mt-3.5 leading-relaxed">{t('signInNote')}</p>
+
+          <a
+            href="https://github.com/skr844523-hash/wasl/releases/latest/download/WASL.apk"
+            download
+            className="mt-4 w-full flex items-center justify-center gap-2 surface border border-line rounded-2xl py-3 tap txt text-[13px] font-bold"
+          >
+            <Download size={15} className="brand-txt" />
+            {t('installAndroid')}
+          </a>
         </div>
       </div>
     </div>
