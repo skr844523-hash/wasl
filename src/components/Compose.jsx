@@ -167,7 +167,7 @@ export function NewChatSheet({ open, onClose }) {
       <PersonSearch onPick={start} />
       <button
         type="button"
-        onClick={async () => { const r = await shareInvite(lang, profile && profile.username); if (r === 'copied') setErr(''); if (r === 'copied') setNote(t('inviteCopied')) }}
+        onClick={async () => { const r = await shareInvite(lang, profile && profile.username, profile && profile.userId); if (r === 'copied') setErr(''); if (r === 'copied') setNote(t('inviteCopied')) }}
         className="w-full mt-4 flex items-center justify-center gap-2 rounded-2xl border border-line py-3 txt"
       >
         <Share2 size={18} /> {t('inviteFriends')}
@@ -176,7 +176,7 @@ export function NewChatSheet({ open, onClose }) {
         <p className="txt text-sm font-semibold mb-2">{t('waInviteTitle')}</p>
         <div className="flex gap-2">
           <input value={waNum} onChange={(e) => setWaNum(e.target.value)} inputMode="tel" dir="ltr" placeholder={t('waNumber')} className="flex-1 min-w-0 bg-transparent border border-line rounded-xl px-3 py-2 txt outline-none text-sm" />
-          <button type="button" disabled={waNum.replace(/\D/g, '').length < 7} onClick={() => openWhatsApp(toInternational(waNum), inviteText(lang, profile && profile.username))} className="brand-bg text-white font-bold rounded-xl px-3 text-sm tap disabled:opacity-40">{t('waInviteBtn')}</button>
+          <button type="button" disabled={waNum.replace(/\D/g, '').length < 7} onClick={() => openWhatsApp(toInternational(waNum), inviteText(lang, profile && profile.username, profile && profile.userId))} className="brand-bg text-white font-bold rounded-xl px-3 text-sm tap disabled:opacity-40">{t('waInviteBtn')}</button>
         </div>
       </div>
       {note && <p className="text-center dim text-sm mt-2">{note}</p>}

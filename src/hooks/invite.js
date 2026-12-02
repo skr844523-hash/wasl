@@ -6,16 +6,19 @@ import { Capacitor } from '@capacitor/core'
 export const APK_URL = 'https://github.com/skr844523-hash/wasl/releases/latest/download/WASL.apk'
 export const WEB_URL = 'https://wasl-iota-six.vercel.app'
 
-export function inviteText(lang, username) {
+export const inviteLink = (uid) => WEB_URL + '/#/i/' + uid
+
+export function inviteText(lang, username, uid) {
+  const open = uid ? (lang === 'ar' ? `\nبعد التثبيت افتح هذا الرابط وهتتضاف عندي تلقائيًا: ${inviteLink(uid)}` : `\nAfter installing, open this link and you will follow me automatically: ${inviteLink(uid)}`) : ''
   const who = username ? (lang === 'ar' ? `\nابحث عني باسم المستخدم: @${username}` : `\nFind me by username: @${username}`) : ''
   return lang === 'ar'
-    ? `انضم لي على وصل WASL للمحادثات.${who}\nتطبيق أندرويد: ${APK_URL}\nأو من المتصفح: ${WEB_URL}`
-    : `Join me on WASL, a chat app.${who}\nAndroid app: ${APK_URL}\nOr in your browser: ${WEB_URL}`
+    ? `انضم لي على وصل WASL للمحادثات.${who}\nتطبيق أندرويد: ${APK_URL}\nأو من المتصفح: ${WEB_URL}${open}`
+    : `Join me on WASL, a chat app.${who}\nAndroid app: ${APK_URL}\nOr in your browser: ${WEB_URL}${open}`
 }
 
 // Returns 'shared' | 'copied' | 'cancelled'.
-export async function shareInvite(lang, username) {
-  const text = inviteText(lang, username)
+export async function shareInvite(lang, username, uid) {
+  const text = inviteText(lang, username, uid)
   const title = 'WASL'
   try {
     const can = await Share.canShare()

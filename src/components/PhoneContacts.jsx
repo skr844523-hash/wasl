@@ -6,7 +6,8 @@ import Sheet from './Sheet'
 import { db } from '../sdk/db'
 import { useI18n } from '../hooks/ui'
 import { useSession } from '../hooks/session'
-import { C, dmErrorText, openDm, safe, updateProfile, privacyOf } from '../hooks/wasl'
+import { useLiveShared } from '../sdk/useLive'
+import { C, followUser, unfollowUser, dmErrorText, openDm, safe, updateProfile, privacyOf } from '../hooks/wasl'
 import { Browser } from '@capacitor/browser'
 import { askContactsPermission, hashPhone, phonebookSupported, readPhoneContacts, rememberCountryCode, toInternational } from '../hooks/phonebook'
 import { inviteText, shareInvite } from '../hooks/invite'
@@ -79,12 +80,16 @@ export default function PhoneContacts() {
     }
   }
 
+  const { data: myFollowing } = useLiveShared(C.follows, { filters: { followerId: user ? user.id : '' } })
+  const followed = new Set((myFollowing || []).map((f) => f.targetId))
+  const toggleFollow = async (uid) => { try { if (followed.has(uid)) await unfollowUser(user.id, uid); else await followUser({ ...user, displayName: profile?.displayName || user.displayName }, uid) } catch { setErr(t('error')) } }
+
   const invite = (c) => setInv(c)
   const sendInvite = async (how) => {
     const c = inv
     if (!c) return
     const num = toInternational(c.phone)
-    const text = inviteText(lang, profile && profile.username)
+    const text = inviteText(lang, profile && profile.username, profile && profile.userId)
     setInv(null)
     if (how === 'wa') {
       try { await Browser.open({ url: 'https://wa.me/' + num + '?text=' + encodeURIComponent(text) }) } catch { window.open('https://wa.me/' + num + '?text=' + encodeURIComponent(text), '_blank') }
@@ -133,6 +138,7 @@ export default function PhoneContacts() {
                     <span className="block dim text-[11px] truncate">@{p.username}</span>
                   </span>
                 </button>
+                <button onClick={() => toggleFollow(p.userId)} aria-label="follow" className={'text-xs font-bold rounded-full px-3 py-1.5 tap ' + (followed.has(p.userId) ? 'surface-2 txt border border-line' : 'brand-bg text-white')}>{followed.has(p.userId) ? (lang === 'ar' ? 'تتابعه' : 'Following') : (lang === 'ar' ? 'متابعة' : 'Follow')}</button>
                 {opening === p.userId ? <Loader2 size={16} className="animate-spin brand-txt" /> : <button onClick={() => chat(p)} className="p-2 tap"><MessageCircle size={17} className="brand-txt" /></button>}
               </li>
             ))}
@@ -152,7 +158,7 @@ export default function PhoneContacts() {
               </li>
             ))}
           </ul>
-          <button onClick={() => shareInvite(lang, profile && profile.username)} className="w-full mt-3 text-sm brand-txt tap py-2">{t('inviteFriends')}</button>
+          <button onClick={() => shareInvite(lang, profile && profile.username, profile && profile.userId)} className="w-full mt-3 text-sm brand-txt tap py-2">{t('inviteFriends')}</button>
         </div>
       )}
 

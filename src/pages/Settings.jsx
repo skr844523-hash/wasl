@@ -448,7 +448,7 @@ export default function Settings() {
           </div>
 
           <div className={section}>
-            <Row Icon={Share2} label={t('inviteFriends')} onClick={() => shareInvite(lang, profile && profile.username)} />
+            <Row Icon={Share2} label={t('inviteFriends')} onClick={() => shareInvite(lang, profile && profile.username, profile && profile.userId)} />
           </div>
 
           <div className={section}>

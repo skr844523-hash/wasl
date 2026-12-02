@@ -1,0 +1,14 @@
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "app.wasl.chat",
+   "sha256_cert_fingerprints": [
+    "35:7E:B8:7A:10:29:E2:E4:86:41:68:DC:53:85:C5:C0:9A:7C:1D:D8:61:85:E3:D9:D9:C2:ED:0F:BE:8C:F9:09"
+   ]
+  }
+ }
+]

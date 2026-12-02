@@ -3,7 +3,8 @@ import { showLocal } from '../sdk/push'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { auth } from '../sdk/auth'
 import { db } from '../sdk/db'
-import { C, ensureProfile, safe, syncContactIndex, touchLastSeen } from './wasl'
+import { App as CapApp } from '@capacitor/app'
+import { C, followUser, ensureProfile, safe, syncContactIndex, touchLastSeen } from './wasl'
 
 const SessionCtx = createContext(null)
 const PrefsCtx = createContext(null)
@@ -13,6 +14,7 @@ export function SessionProvider({ children }) {
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
   const [isOwner, setIsOwner] = useState(false)
+  const [refTick, setRefTick] = useState(0)
 
   useEffect(() => {
     let alive = true
@@ -44,6 +46,31 @@ export function SessionProvider({ children }) {
   }, [user && user.id])
 
   useEffect(() => { if (user) syncContactIndex(user.id) }, [user && user.id])
+
+  // invite link (#/i/<inviter id>): remember who invited this person, then follow them once signed in
+  useEffect(() => {
+    const grab = (h) => { const m = /#?\/i\/([A-Za-z0-9_-]{6,64})/.exec(String(h || '')); if (m) { try { localStorage.setItem('wasl_ref', m[1]) } catch { /* ignore */ } return true } return false }
+    grab(location.hash)
+    const onHash = () => { if (grab(location.hash)) setRefTick((n) => n + 1) }
+    window.addEventListener('hashchange', onHash)
+    let sub
+    try { CapApp.addListener('appUrlOpen', (e) => { const u = String((e && e.url) || ''); const i = u.indexOf('#'); if (grab(i >= 0 ? u.slice(i) : u)) setRefTick((n) => n + 1) }).then((h) => { sub = h }).catch(() => {}) } catch { /* ignore */ }
+    return () => { window.removeEventListener('hashchange', onHash); try { sub && sub.remove() } catch { /* ignore */ } }
+  }, [])
+  useEffect(() => {
+    if (!user || !profile) return
+    let ref = ''
+    try { ref = localStorage.getItem('wasl_ref') || '' } catch { /* ignore */ }
+    if (!ref) return
+    try { localStorage.removeItem('wasl_ref') } catch { /* ignore */ }
+    if (ref === user.id) { if (/^#\/i\//.test(location.hash)) location.hash = '#/chats'; return }
+    ;(async () => {
+      const target = await safe(db.getShared(C.profiles, ref), null)
+      if (!target) { if (/^#\/i\//.test(location.hash)) location.hash = '#/chats'; return }
+      await safe(followUser({ id: user.id, displayName: profile.displayName }, ref), null)
+      location.hash = '#/u/' + ref
+    })()
+  }, [user && user.id, profile && profile.userId, refTick])
 
   // keep "last seen" honest: written from a live session, never invented
   useEffect(() => {
