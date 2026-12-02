@@ -19,12 +19,23 @@ import { shareInvite } from '../hooks/invite'
 import { C, privacyOf, safe, updateProfile, uploadMedia } from '../hooks/wasl'
 import { enablePush, notifyPrefOf, pushState, sendTestPush } from '../hooks/notify'
 
-function Row({ Icon, label, value, onClick, danger, sub }) {
+function Tile({ Icon, color, danger }) {
+  return (
+    <span
+      className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm"
+      style={{ background: danger ? '#dc2626' : color }}
+    >
+      <Icon size={17} className="text-white" />
+    </span>
+  )
+}
+
+function Row({ Icon, label, value, onClick, danger, sub, color }) {
   const { dir } = useI18n()
   const Chevron = dir === 'rtl' ? ChevronLeft : ChevronRight
   return (
-    <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3.5 tap text-start hover:surface-2">
-      <Icon size={18} className={danger ? 'text-red-400' : 'dim'} />
+    <button onClick={onClick} className="w-full flex items-center gap-3 px-4 py-3 tap text-start hover:surface-2">
+      {color || danger ? <Tile Icon={Icon} color={color} danger={danger} /> : <Icon size={18} className={danger ? 'text-red-400' : 'dim'} />}
       <span className="flex-1 min-w-0">
         <span className={'block text-[14px] ' + (danger ? 'text-red-400' : 'txt')}>{label}</span>
         {sub ? <span className="block dim text-[11px] mt-0.5 leading-snug">{sub}</span> : null}
@@ -48,10 +59,10 @@ function Toggle({ on, onClick }) {
   )
 }
 
-function SwitchRow({ Icon, label, sub, on, onClick }) {
+function SwitchRow({ Icon, label, sub, on, onClick, color }) {
   return (
     <div className="flex items-center gap-3 px-4 py-2.5">
-      <Icon size={18} className="dim shrink-0" />
+      {color ? <Tile Icon={Icon} color={color} /> : <Icon size={18} className="dim shrink-0" />}
       <span className="flex-1 min-w-0">
         <span className="block txt text-[14px]">{label}</span>
         {sub ? <span className="block dim text-[11px] mt-0.5 leading-snug">{sub}</span> : null}
@@ -301,20 +312,23 @@ export default function Settings() {
             <div className={section}>
               <Row
                 Icon={theme === 'dark' ? Moon : Sun}
+                color="#8b5cf6"
                 label={t('appearance')}
-                value={theme === 'dark' ? t('themeDark') : t('themeLight')}
+                sub={theme === 'dark' ? t('themeDark') : t('themeLight')}
                 onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               />
               <Row
                 Icon={Globe}
+                color="#3b82f6"
                 label={t('language')}
-                value={lang === 'ar' ? t('arabic') : t('english')}
+                sub={lang === 'ar' ? t('arabic') : t('english')}
                 onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}
               />
               <Row
                 Icon={Palette}
+                color="#ec4899"
                 label={t('wallpaper')}
-                value={t(WALLS.find((w) => w.key === prefs.prefs.wallpaper)?.label || 'wallAurora')}
+                sub={t(WALLS.find((w) => w.key === prefs.prefs.wallpaper)?.label || 'wallAurora')}
                 onClick={() => setInfo('wallpaper')}
               />
             </div>
@@ -325,7 +339,7 @@ export default function Settings() {
             <div className={section}>
               <div className="px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <Bell size={18} className={pushReady ? 'brand-txt' : 'dim'} />
+                  <Tile Icon={Bell} color="#f43f5e" />
                   <span className="flex-1 min-w-0">
                     <span className="block txt text-[14px]">{pushReady ? t('pushOn') : t('pushOff')}</span>
                     <span className="block dim text-[10.5px] mt-0.5 leading-snug">{t('notifSub')}</span>
@@ -352,6 +366,7 @@ export default function Settings() {
               </div>
               <SwitchRow
                 Icon={Bell}
+                color="#f97316"
                 label={t('notifyMessages')}
                 sub={t('notifyMessagesSub')}
                 on={notifyPrefs.enabled}
@@ -359,51 +374,57 @@ export default function Settings() {
               />
               <SwitchRow
                 Icon={Eye}
+                color="#14b8a6"
                 label={t('notifyPreview')}
                 sub={t('notifyPreviewSub')}
                 on={notifyPrefs.preview}
                 onClick={() => setNotifyPref('preview', !notifyPrefs.preview)}
               />
               {[['message', 'ntMessages'], ['request', 'ntRequests'], ['follow', 'ntFollows'], ['invite', 'ntInvites'], ['mention', 'ntMentions'], ['reaction', 'ntReactions'], ['story', 'ntStories'], ['call', 'ntCalls']].map(([k, lbl]) => (
-                <SwitchRow key={k} Icon={Bell} label={t(lbl)} on={(notifyPrefs.types || {})[k] !== false} onClick={() => setNotifyType(k, (notifyPrefs.types || {})[k] === false)} />
+                <SwitchRow key={k} Icon={Bell} color="#64748b" label={t(lbl)} on={(notifyPrefs.types || {})[k] !== false} onClick={() => setNotifyType(k, (notifyPrefs.types || {})[k] === false)} />
               ))}
-              <SwitchRow Icon={Bell} label={t('ntSound')} on={notifyPrefs.sound} onClick={() => setNotifyPref('sound', !notifyPrefs.sound)} />
-              <SwitchRow Icon={Bell} label={t('ntVibrate')} on={notifyPrefs.vibrate} onClick={() => setNotifyPref('vibrate', !notifyPrefs.vibrate)} />
-              {updaterSupported() && <Row Icon={Bell} label={t('ntSystem')} value={sysOn === null ? '' : sysOn ? t('ntAllowed') : t('ntBlocked')} onClick={async () => { await openNotificationSettings(); setTimeout(() => notificationsAllowed().then(setSysOn), 1500) }} />}
-              <Row Icon={Send} label={t('testPush')} value={pushBusy ? t('loading') : ''} onClick={doTestPush} />
+              <SwitchRow Icon={Bell} color="#f59e0b" label={t('ntSound')} on={notifyPrefs.sound} onClick={() => setNotifyPref('sound', !notifyPrefs.sound)} />
+              <SwitchRow Icon={Bell} color="#f59e0b" label={t('ntVibrate')} on={notifyPrefs.vibrate} onClick={() => setNotifyPref('vibrate', !notifyPrefs.vibrate)} />
+              {updaterSupported() && <Row Icon={Bell} color="#06b6d4" label={t('ntSystem')} value={sysOn === null ? '' : sysOn ? t('ntAllowed') : t('ntBlocked')} onClick={async () => { await openNotificationSettings(); setTimeout(() => notificationsAllowed().then(setSysOn), 1500) }} />}
+              <Row Icon={Send} color="#06b6d4" label={t('testPush')} value={pushBusy ? t('loading') : ''} onClick={doTestPush} />
             </div>
           </div>
 
           <div>
             <p className="dim text-[11px] font-semibold px-2 pb-1.5">{t('privacySecurity')}</p>
             <div className={section}>
-              <Row Icon={UserRound} label={t('searchFind')} value={findLabel} onClick={() => setInfo('search')} />
+              <Row Icon={UserRound} color="#22c55e" label={t('searchFind')} sub={findLabel} onClick={() => setInfo('search')} />
               <SwitchRow
                 Icon={Bell}
+                color="#10b981"
                 label={t('showLastSeen')}
                 on={!!privacy.lastSeen}
                 onClick={() => setPrivacy('lastSeen', !privacy.lastSeen)}
               />
               <SwitchRow
                 Icon={Bell}
+                color="#10b981"
                 label={t('showOnline')}
                 on={!!privacy.online}
                 onClick={() => setPrivacy('online', !privacy.online)}
               />
               <SwitchRow
                 Icon={Camera}
+                color="#10b981"
                 label={t('showPhoto')}
                 on={!!privacy.photo}
                 onClick={() => setPrivacy('photo', !privacy.photo)}
               />
               <SwitchRow
                 Icon={FileText}
+                color="#10b981"
                 label={t('showBio')}
                 on={!!privacy.bio}
                 onClick={() => setPrivacy('bio', !privacy.bio)}
               />
               <SwitchRow
                 Icon={Check}
+                color="#10b981"
                 label={t('receipts')}
                 sub={t('receiptsSub')}
                 on={!!privacy.receipts}
@@ -411,14 +432,16 @@ export default function Settings() {
               />
               <Row
                 Icon={Shield}
+                color="#3b82f6"
                 label={t('allowInvites')}
-                value={t(privacy.invites === 'contacts' ? 'contactsOnly' : privacy.invites === 'nobody' ? 'nobody' : 'everyone')}
+                sub={t(privacy.invites === 'contacts' ? 'contactsOnly' : privacy.invites === 'nobody' ? 'nobody' : 'everyone')}
                 onClick={() => setInfo('invites')}
               />
               <Row
                 Icon={Shield}
+                color="#06b6d4"
                 label={t('allowMessages')}
-                value={
+                sub={
                   privacy.messages === 'contacts'
                     ? t('contactsOnly')
                     : privacy.messages === 'nobody'
@@ -429,34 +452,35 @@ export default function Settings() {
                 }
                 onClick={() => setInfo('messages')}
               />
-              <Row Icon={Ban} label={t('blockedUsers')} value={String(blocked.length)} onClick={() => setInfo('blocked')} />
-              <Row Icon={Shield} label={t('messageRequests')} onClick={() => nav('/requests')} />
+              <Row Icon={Ban} color="#ef4444" label={t('blockedUsers')} sub={String(blocked.length)} onClick={() => setInfo('blocked')} />
+              <Row Icon={Shield} color="#f97316" label={t('messageRequests')} sub={t('requestsSub')} onClick={() => nav('/requests')} />
             </div>
           </div>
 
           <div>
             <p className="dim text-[11px] font-semibold px-2 pb-1.5">{t('content')}</p>
             <div className={section}>
-              <Row Icon={Star} label={t('starred')} value={String(saved.length)} onClick={() => setInfo('starred')} />
+              <Row Icon={Star} color="#f59e0b" label={t('starred')} sub={String(saved.length)} onClick={() => setInfo('starred')} />
               <Row
                 Icon={HardDrive}
+                color="#3b82f6"
                 label={t('dataStorage')}
-                value={usage ? Math.round((usage.bytes || 0) / 1024) + ' KB' : '—'}
+                sub={usage ? Math.round((usage.bytes || 0) / 1024) + ' KB' : '—'}
                 onClick={() => setInfo('storage')}
               />
             </div>
           </div>
 
           <div className={section}>
-            <Row Icon={Share2} label={t('inviteFriends')} onClick={() => shareInvite(lang, profile && profile.username, profile && profile.userId)} />
+            <Row Icon={Share2} color="#22c55e" label={t('inviteFriends')} onClick={() => shareInvite(lang, profile && profile.username, profile && profile.userId)} />
           </div>
 
           <div className={section}>
-            {updaterSupported() && <Row Icon={Download} label={t('checkUpdates')} value={ver} onClick={runCheck} />}
-            <Row Icon={Info} label={t('about')} onClick={() => setInfo('about')} />
-            <Row Icon={FileText} label={t('terms')} onClick={() => setInfo('terms')} />
-            <Row Icon={ShieldCheck} label={t('privacyPolicy')} onClick={() => setInfo('privacy')} />
-            {isOwner && <Row Icon={ShieldCheck} label={t('adminPanel')} onClick={() => nav('/admin')} />}
+            {updaterSupported() && <Row Icon={Download} color="#06b6d4" label={t('checkUpdates')} value={ver} onClick={runCheck} />}
+            <Row Icon={Info} color="#64748b" label={t('about')} onClick={() => setInfo('about')} />
+            <Row Icon={FileText} color="#64748b" label={t('terms')} onClick={() => setInfo('terms')} />
+            <Row Icon={ShieldCheck} color="#64748b" label={t('privacyPolicy')} onClick={() => setInfo('privacy')} />
+            {isOwner && <Row Icon={ShieldCheck} color="#8b5cf6" label={t('adminPanel')} onClick={() => nav('/admin')} />}
           </div>
 
           <div className={section}>
