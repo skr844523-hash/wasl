@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import Sheet from './Sheet'
 import { useI18n } from '../hooks/ui'
@@ -11,6 +11,8 @@ export default function UpdatePrompt() {
   const [busy, setBusy] = useState(false)
   const [pct, setPct] = useState(0)
   const [msg, setMsg] = useState('')
+  const waitingPerm = useRef(false)
+  const goRef = useRef(null)
 
   useEffect(() => {
     let alive = true
@@ -24,7 +26,8 @@ export default function UpdatePrompt() {
     }
     const id = setTimeout(run, 2000)
     let sub
-    try { CapApp.addListener('resume', run).then((h) => { sub = h }).catch(() => {}) } catch { /* ignore */ }
+    const onResume = () => { if (waitingPerm.current && goRef.current) { waitingPerm.current = false; goRef.current() } else run() }
+    try { CapApp.addListener('resume', onResume).then((h) => { sub = h }).catch(() => {}) } catch { /* ignore */ }
     return () => { alive = false; clearTimeout(id); try { sub && sub.remove() } catch { /* ignore */ } }
   }, [])
 
@@ -35,7 +38,7 @@ export default function UpdatePrompt() {
     setMsg('')
     try {
       const r = await installUpdate(upd.url, setPct)
-      if (r.needsPermission) setMsg(t('updPerm'))
+      if (r.needsPermission) { waitingPerm.current = true; setMsg(t('updPerm')) }
     } catch (e) {
       console.warn('[wasl] update failed', e)
       setMsg(t('updFailed'))
@@ -43,6 +46,8 @@ export default function UpdatePrompt() {
       setBusy(false)
     }
   }
+
+  goRef.current = go
 
   return (
     <Sheet open onClose={() => !busy && setUpd(null)} title={t('updTitle')}>
@@ -52,6 +57,8 @@ export default function UpdatePrompt() {
           <div className="h-full brand-bg" style={{ width: pct + '%' }} />
         </div>
       )}
+      {busy && <p className="dim text-xs text-center -mt-1 mb-1" dir="ltr">{pct}%</p>}
+      {upd.notes ? <p className="dim text-xs my-2 whitespace-pre-wrap max-h-28 overflow-y-auto">{String(upd.notes).slice(0, 400)}</p> : null}
       {msg && <p className="text-sm dim my-2">{msg}</p>}
       <div className="flex gap-2 mt-3">
         <button onClick={go} disabled={busy} className="flex-1 brand-bg text-white font-bold rounded-2xl py-3 tap flex items-center justify-center gap-2">
