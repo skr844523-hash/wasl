@@ -645,6 +645,7 @@ export default function ChatRoom() {
   const sendSticker = async (st) => {
     if (!chat) return
     if (suspended) { showToast(t('accountSuspended')); return }
+    setShowEmoji(false)
     try {
       await sendMessage(chat, me, { type: 'sticker', text: st.text || '', mediaUrl: st.mediaUrl || '', mediaName: st.mediaName || '', mime: st.mediaUrl ? (st.video ? 'video/webm' : 'image/*') : '' })
     } catch (e) { console.error('sticker send', e); showToast((t('error') || 'Error') + ' · ' + String((e && (e.code || e.message)) || '').slice(0, 40)) }
