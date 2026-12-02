@@ -1,3 +1,4 @@
+import StickerTray from '../components/StickerTray'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -34,6 +35,23 @@ const WALLS = {
   dunes: 'wall-dunes',
   mint: 'wall-mint',
   plain: 'wall-plain',
+}
+
+function StickerBubble({ m }) {
+  const [on, setOn] = useState(false)
+  const play = () => {
+    if (!m.mediaName || on) return
+    try { const a = new Audio(m.mediaName); setOn(true); a.onended = () => setOn(false); a.onerror = () => setOn(false); a.play().catch(() => setOn(false)) } catch { setOn(false) }
+  }
+  if (m.mediaUrl) {
+    return (
+      <button onClick={play} className="relative block tap" aria-label="sticker">
+        <img src={m.mediaUrl} alt="" className="w-36 h-36 object-contain" loading="lazy" />
+        {m.mediaName ? <span className={'absolute bottom-0 end-0 rounded-full px-1.5 py-0.5 text-[11px] text-white ' + (on ? 'bg-emerald-500' : 'bg-black/55')}>{on ? '🔊' : '▶'}</span> : null}
+      </button>
+    )
+  }
+  return <span className="block text-[64px] leading-none py-1 select-none">{m.text}</span>
 }
 
 function AudioBubble({ url, duration, mine }) {
@@ -179,8 +197,9 @@ function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead
       <div className="max-w-[85%] md:max-w-[62%]">
         <div
           className={
-            'rounded-2xl px-3 py-2 relative shadow-sm ' +
-            (mine ? 'bubble-me rounded-br-md' : 'bubble-them border border-line rounded-bl-md')
+            'rounded-2xl px-3 py-2 relative ' +
+            (m.type === 'sticker' && !m.deletedAt ? 'bg-transparent ' : 'shadow-sm ') +
+            (m.type === 'sticker' && !m.deletedAt ? '' : mine ? 'bubble-me rounded-br-md' : 'bubble-them border border-line rounded-bl-md')
           }
           onContextMenu={(e) => { e.preventDefault(); onAction(m) }}
           onPointerDown={pressStart}
@@ -205,6 +224,8 @@ function MessageBubble({ m, mine, chat, reactions, votes, meId, onVote, showRead
 
           {m.deletedAt ? (
             <p className={'text-[13px] italic ' + (mine ? 'text-white/60' : 'dim')}>🚫 {t('messageDeleted')}</p>
+          ) : m.type === 'sticker' ? (
+            <StickerBubble m={m} />
           ) : m.type === 'image' ? (
             <MsgImage url={m.mediaUrl} mine={mine} t={t} />
           ) : m.type === 'video' && m.mediaUrl ? (
@@ -300,6 +321,7 @@ export default function ChatRoom() {
   const [editing, setEditing] = useState(null)
   const [actionMsg, setActionMsg] = useState(null)
   const [showEmoji, setShowEmoji] = useState(false)
+  const [tray, setTray] = useState('emoji')
   const [attachOpen, setAttachOpen] = useState(false)
   const [infoOpen, setInfoOpen] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -618,6 +640,14 @@ export default function ChatRoom() {
     } finally {
       setSendingFile(false)
     }
+  }
+
+  const sendSticker = async (st) => {
+    if (!chat) return
+    if (suspended) { showToast(t('accountSuspended')); return }
+    try {
+      await sendMessage(chat, me, { type: 'sticker', text: st.text || '', mediaUrl: st.mediaUrl || '', mediaName: st.mediaName || '', mime: st.mediaUrl ? 'image/*' : '' })
+    } catch (e) { showToast(t('error')) }
   }
 
   const sendLocation = () => {
@@ -1134,12 +1164,22 @@ export default function ChatRoom() {
           )}
 
           {showEmoji && (
+            <div>
+              <div className="flex gap-2 mx-2 mb-1">
+                <button onClick={() => setTray('emoji')} className={'text-xs px-3 py-1 rounded-full tap ' + (tray === 'emoji' ? 'brand-bg text-white' : 'surface-2 dim')}>{lang === 'ar' ? 'إيموجي' : 'Emoji'}</button>
+                <button onClick={() => setTray('stickers')} className={'text-xs px-3 py-1 rounded-full tap ' + (tray === 'stickers' ? 'brand-bg text-white' : 'surface-2 dim')}>{lang === 'ar' ? 'ملصقات' : 'Stickers'}</button>
+              </div>
+              {tray === 'stickers' ? (
+                <StickerTray onSend={sendSticker} />
+              ) : (
             <div className="surface-2 border border-line rounded-2xl p-2 mb-2 mx-1 grid grid-cols-8 gap-1 max-h-40 overflow-y-auto max-w-3xl">
               {EMOJIS.map((e) => (
                 <button key={e} onClick={() => onTextChange(text + e)} className="text-xl py-1 rounded-lg hover:bg-[var(--surface)]">
                   {e}
                 </button>
               ))}
+            </div>
+              )}
             </div>
           )}
 

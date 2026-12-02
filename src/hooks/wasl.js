@@ -84,6 +84,7 @@ export function preview(msg) {
   if (!msg) return ''
   if (msg.deletedAt) return '—'
   if (msg.type === 'image') return '📷'
+  if (msg.type === 'sticker') return (msg.mediaName ? '🔊 ' : '') + (msg.text || '🖼️')
   if (msg.type === 'video') return '🎬'
   if (msg.type === 'audio') return '🎤'
   if (msg.type === 'file') return '📎 ' + (msg.mediaName || '')
