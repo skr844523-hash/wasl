@@ -17,6 +17,7 @@ export function isNewer(remote, local) {
 }
 
 const SOURCES = [
+  'https://wasl-iota-six.vercel.app/version.json',
   'https://api.github.com/repos/skr844523-hash/wasl/releases/latest',
   'https://api.github.com/repos/skr844523-hash/wasl/releases?per_page=5',
 ]
@@ -42,6 +43,10 @@ export async function checkDetailed() {
   for (const src of SOURCES) {
     try {
       const data = await getJson(src)
+      if (data && data.version && data.url) {
+        if (isNewer(data.version, current)) return { status: 'newer', current, latest: data.version, update: { version: data.version, url: data.url, notes: data.notes || '', current } }
+        return { status: 'current', current, latest: data.version }
+      }
       const list = (Array.isArray(data) ? data : [data]).filter((r) => r && !r.draft && !r.prerelease)
       let best = null
       for (const rel of list) {
