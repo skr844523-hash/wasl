@@ -1,3 +1,5 @@
+import { ref, update } from 'firebase/database'
+import { rtdb } from '../sdk/firebase'
 import { db } from '../sdk/db'
 import { push } from '../sdk/push'
 
@@ -53,7 +55,10 @@ export async function setChatMuted(user, profile, chatId, muted) {
   const token = muteToken(chatId, user.id)
   const next = muted ? [...new Set([...current, token])] : current.filter((t) => t !== token)
   const patch = { ...((profile && profile.notify) || {}), muted: next }
-  return db.updateShared(PROFILES, user.id, { notify: patch })
+  if (next.length) return db.updateShared(PROFILES, user.id, { notify: patch })
+  /* clean() drops empty arrays, so an emptied mute list must be deleted explicitly */
+  await update(ref(rtdb, 'shared/' + PROFILES + '/' + user.id), { 'notify/muted': null })
+  return true
 }
 
 /** One batched read (cached a few minutes) instead of a read per recipient. */
