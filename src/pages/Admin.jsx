@@ -203,7 +203,7 @@ export default function Admin() {
     setAnnBusy(true)
     setAnnResult(null)
     try {
-      const res = await push.broadcast({ title: annTitle.trim(), body: annBody.trim(), url: '#/chats' })
+      const res = await push.broadcast({ title: annTitle.trim(), body: annBody.trim(), url: '#/chats', type: 'announce', key: 'ann_' + Date.now() })
       setAnnResult(res || { sent: 0 })
       setAnnTitle('')
       setAnnBody('')
