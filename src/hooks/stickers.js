@@ -148,6 +148,52 @@ export async function tgStickerSrc(url) {
   return p
 }
 
+/* First-frame poster for a video sticker: WebViews show a bare grey play box for a
+   <video> with no poster, so the tray tile draws the first frame to a canvas and uses
+   that as an image instead. Cached per source; 'ERR' when the frame cannot be drawn. */
+const posterCache = new Map()
+export function videoPoster(src) {
+  if (!src) return Promise.resolve('')
+  if (posterCache.has(src)) return posterCache.get(src)
+  const p = new Promise((resolve) => {
+    let settled = false
+    const done = (url) => { if (!settled) { settled = true; resolve(url) } }
+    try {
+      const v = document.createElement('video')
+      v.muted = true
+      v.playsInline = true
+      v.preload = 'auto'
+      v.crossOrigin = 'anonymous'
+      v.src = src
+      v.onloadeddata = () => { try { v.currentTime = Math.min(0.1, (v.duration || 1) / 10) } catch { /* seek best-effort */ } }
+      v.onseeked = () => {
+        try {
+          const c = document.createElement('canvas')
+          c.width = v.videoWidth || 240
+          c.height = v.videoHeight || 240
+          c.getContext('2d').drawImage(v, 0, 0, c.width, c.height)
+          c.toBlob((b) => done(b ? URL.createObjectURL(b) : 'ERR'), 'image/webp', 0.8)
+        } catch { done('ERR') }
+      }
+      v.onerror = () => done('ERR')
+      setTimeout(() => done('ERR'), 9000)
+    } catch { done('ERR') }
+  })
+  posterCache.set(src, p)
+  return p
+}
+
+export function useVideoPoster(src) {
+  const [poster, setPoster] = useState('')
+  useEffect(() => {
+    let live = true
+    if (!src) { setPoster(''); return undefined }
+    videoPoster(src).then((u) => { if (live) setPoster(u || 'ERR') })
+    return () => { live = false }
+  }, [src])
+  return poster
+}
+
 export function useStickerSrc(url) {
   const [src, setSrc] = useState(String(url || '').startsWith('tg:') ? '' : url)
   useEffect(() => {

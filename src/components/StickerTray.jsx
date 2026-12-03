@@ -1,13 +1,17 @@
 import { useRef, useState } from 'react'
 import { Plus, Link2, Image as ImageIcon, Music, Loader2, Trash2, Volume2, X } from 'lucide-react'
 import { useI18n } from '../hooks/ui'
-import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramPackName, importTelegramPack, useStickerSrc } from '../hooks/stickers'
+import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramPackName, importTelegramPack, useStickerSrc, useVideoPoster } from '../hooks/stickers'
 
 function StickerMedia({ s }) {
   const src = useStickerSrc(s.url)
+  const poster = useVideoPoster(s.video && src && src !== 'ERR' ? src : '')
   if (src === 'ERR') return <div className="w-full h-full surface-2 rounded-xl flex items-center justify-center dim text-lg">🚫</div>
   if (!src) return <div className="w-full h-full surface-2 rounded-xl animate-pulse" />
-  return s.video ? <video src={src} muted playsInline preload="metadata" disablePictureInPicture className="w-full h-full object-contain pointer-events-none" /> : <img src={src} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+  if (!s.video) return <img src={src} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+  if (poster && poster !== 'ERR') return <img src={poster} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+  if (poster === 'ERR') return <video src={src} muted playsInline preload="auto" disablePictureInPicture className="w-full h-full object-contain pointer-events-none" />
+  return <div className="w-full h-full surface-2 rounded-xl animate-pulse" />
 }
 
 export default function StickerTray({ onSend }) {

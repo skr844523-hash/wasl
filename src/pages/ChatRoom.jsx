@@ -19,7 +19,7 @@ import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
-import { useStickerSrc } from '../hooks/stickers'
+import { useStickerSrc, useVideoPoster } from '../hooks/stickers'
 import { useSession, usePrefs } from '../hooks/session'
 import { useChatPresence, useOnline } from '../hooks/presence'
 import {
@@ -41,6 +41,8 @@ const WALLS = {
 function StickerBubble({ m }) {
   const [on, setOn] = useState(false)
   const src = useStickerSrc(m.mediaUrl || '')
+  const isVid = m.mime === 'video/webm'
+  const poster = useVideoPoster(isVid && src && src !== 'ERR' ? src : '')
   const play = () => {
     if (!m.mediaName || on) return
     try { const a = new Audio(m.mediaName); setOn(true); a.onended = () => setOn(false); a.onerror = () => setOn(false); a.play().catch(() => setOn(false)) } catch { setOn(false) }
@@ -48,7 +50,7 @@ function StickerBubble({ m }) {
   if (m.mediaUrl) {
     return (
       <button onClick={play} className="relative block tap" aria-label="sticker">
-        {src === 'ERR' ? <div className="w-36 h-36 surface-2 rounded-2xl flex items-center justify-center text-2xl dim">🚫</div> : m.mime === 'video/webm' ? (src ? <video src={src} muted loop autoPlay playsInline disablePictureInPicture className="w-36 h-36 object-contain pointer-events-none" /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />) : (src ? <img src={src} alt="" className="w-36 h-36 object-contain" onError={(e) => { e.currentTarget.style.opacity = 0.25 }} /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />)}
+        {src === 'ERR' ? <div className="w-36 h-36 surface-2 rounded-2xl flex items-center justify-center text-2xl dim">🚫</div> : isVid ? (src ? <video src={src} poster={poster && poster !== 'ERR' ? poster : undefined} muted loop autoPlay playsInline disablePictureInPicture className="w-36 h-36 object-contain pointer-events-none" /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />) : (src ? <img src={src} alt="" className="w-36 h-36 object-contain" onError={(e) => { e.currentTarget.style.opacity = 0.25 }} /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />)}
         {m.mediaName ? <span className={'absolute bottom-0 end-0 rounded-full px-1.5 py-0.5 text-[11px] text-white ' + (on ? 'bg-emerald-500' : 'bg-black/55')}>{on ? '🔊' : '▶'}</span> : null}
       </button>
     )
