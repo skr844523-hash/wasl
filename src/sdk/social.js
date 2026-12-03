@@ -52,8 +52,9 @@ export const social = {
 
   async leaveGroup(groupId) {
     needAuth()
-    await remove(ref(rtdb, 'groups/' + groupId + '/members/' + uid()))
+    // admins first: once my member row is gone the rules no longer let me touch admins
     await remove(ref(rtdb, 'groups/' + groupId + '/admins/' + uid()))
+    await remove(ref(rtdb, 'groups/' + groupId + '/members/' + uid()))
     return { left: true }
   },
 
