@@ -1,4 +1,5 @@
 import StickerTray from '../components/StickerTray'
+import { addToLib, loadLib } from '../hooks/stickers'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -23,7 +24,7 @@ import { useStickerSrc, useVideoPoster } from '../hooks/stickers'
 import { useSession, usePrefs } from '../hooks/session'
 import { useChatPresence, useOnline } from '../hooks/presence'
 import {
-  C, clockLabel, dayKey, dayLabel, deleteMessage, editMessage, filterInvitable, lastSeenLabel,
+  C, clockLabel, dayKey, dayLabel, deleteMessage, editMessage, filterInvitable, hideMessage, lastSeenLabel,
   castVote, markRead, pinMessage, preview, privacyOf, sendMessage, submitReport, toggleReaction, toggleStar,
   unpinMessage, uploadMedia, kindOf, safe, useAppSettings,
 } from '../hooks/wasl'
@@ -348,6 +349,7 @@ export default function ChatRoom() {
   const [translations, setTranslations] = useState({})
   const [translatingId, setTranslatingId] = useState('')
   const [starredIds, setStarredIds] = useState({})
+  const [hiddenIds, setHiddenIds] = useState({})
   const [searchHits, setSearchHits] = useState(null)
   const [searchLoading, setSearchLoading] = useState(false)
   const [polishing, setPolishing] = useState(false)
@@ -396,11 +398,13 @@ export default function ChatRoom() {
   const { data: reads } = useLiveShared(C.reads, { filters: { chatId: id }, limit: 20 })
   const { data: pins } = useLiveShared(C.pins, { filters: { chatId: id }, limit: 4 })
   const { data: myStars } = useLive(C.stars, { limit: 200 })
+  const { data: myHidden } = useLive(C.hidden, { limit: 1000 })
   const { data: allChats } = useLiveShared(C.chats, { order: '-lastMessageAt', limit: 60 })
   const { peers, typingPeers, setTyping } = useChatPresence(id, me)
   useEffect(() => { if (id) ensureChatIndexed(id) }, [id])
 
-  const pinned = (pins || [])[0] || null
+  const pinnedRow = (pins || [])[0] || null
+  const pinned = pinnedRow && hiddenIds[pinnedRow.messageId] ? null : pinnedRow
   const liveChat = (allChats || []).find((c) => c.id === id) || null
 
   useEffect(() => {
@@ -408,6 +412,13 @@ export default function ChatRoom() {
     for (const s of myStars || []) if (s.messageId) map[s.messageId] = true
     setStarredIds(map)
   }, [myStars])
+
+  /* deleted-for-me messages vanish from my screen only; everyone else keeps them */
+  useEffect(() => {
+    const map = {}
+    for (const h of myHidden || []) if (h.messageId) map[h.messageId] = true
+    setHiddenIds(map)
+  }, [myHidden])
 
   /* the conversation row itself is live too: a member added elsewhere, a renamed
      group or a new description shows up here without reopening the screen */
@@ -488,9 +499,10 @@ export default function ChatRoom() {
     for (const m of older || []) map.set(m.id, m)
     for (const m of liveMessages || []) map.set(m.id, m)
     return [...map.values()]
+      .filter((m) => !hiddenIds[m.id])
       .filter((m) => !m.expiresAt || Date.parse(m.expiresAt) > nowTick)
       .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-  }, [liveMessages, older, nowTick])
+  }, [liveMessages, older, nowTick, hiddenIds])
 
   /* the sender's device erases its own expired messages for everyone */
   useEffect(() => {
@@ -517,13 +529,13 @@ export default function ChatRoom() {
     const timer = setTimeout(async () => {
       const rows = await safe(db.selectShared(C.messages, { chatId: id }, { order: '-createdAt', limit: 300 }), [])
       const q = term.toLowerCase()
-      const hits = (rows || []).filter((m) => !m.deletedAt && String(m.text || '').toLowerCase().includes(q))
+      const hits = (rows || []).filter((m) => !m.deletedAt && !hiddenIds[m.id] && String(m.text || '').toLowerCase().includes(q))
       if (!alive) return
       setSearchHits(hits.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))))
       setSearchLoading(false)
     }, 300)
     return () => { alive = false; clearTimeout(timer) }
-  }, [searchQ, id])
+  }, [searchQ, id, hiddenIds])
 
   const lastOthersAt = useMemo(() => {
     const others = (liveMessages || []).filter((m) => m.senderId !== user.id)
@@ -755,6 +767,20 @@ export default function ChatRoom() {
       // a deleted message must not survive in the pinned banner
       if (pinned && pinned.messageId === m.id) await safe(unpinMessage(chat), null)
       await deleteMessage(m.id)
+    } catch (e) { showToast(t('error')) }
+  }
+
+  const doSaveSticker = (m) => {
+    addToLib({ url: m.mediaUrl, sound: m.mediaName || '', video: m.mime === 'video/webm' })
+    setActionMsg(null)
+    showToast(t('saved'))
+  }
+
+  const doHide = async (m) => {
+    setActionMsg(null)
+    try {
+      await hideMessage(m, chat)
+      showToast(t('done'))
     } catch (e) { showToast(t('error')) }
   }
 
@@ -1367,6 +1393,16 @@ export default function ChatRoom() {
                   <Flag size={17} /> {t('report')}
                 </button>
               )}
+              {actionMsg.type === 'sticker' && actionMsg.mediaUrl && !actionMsg.deletedAt ? (
+                <button onClick={() => doSaveSticker(actionMsg)} className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl surface-2 tap txt">
+                  <Star size={17} /> {loadLib().some((x) => x.url === actionMsg.mediaUrl) ? t('stickerSaved') : t('saveSticker')}
+                </button>
+              ) : null}
+              {!actionMsg.deletedAt ? (
+                <button onClick={() => doHide(actionMsg)} className="w-full flex items-center gap-3 px-3 py-3 rounded-2xl surface-2 tap txt">
+                  <Trash2 size={17} /> {t('deleteForMe')}
+                </button>
+              ) : null}
             </div>
           </div>
         )}

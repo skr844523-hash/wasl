@@ -27,6 +27,7 @@ export const C = {
   requests: 'wasl_requests',
   prefs: 'wasl_prefs',
   stars: 'wasl_stars',
+  hidden: 'wasl_hidden',
   pins: 'wasl_pins',
   settings: 'wasl_app',
   subs: 'wasl_subs',
@@ -643,6 +644,16 @@ export async function pinMessage(chat, msg, me) {
 export async function unpinMessage(chat) {
   if (!chat || !chat.groupId) return null
   return safe(db.deleteShared(C.pins, chat.id, { groupId: chat.groupId }), null)
+}
+
+/* ───────── deleted-for-me — per-user, private, never touches the message ───────── */
+
+export async function hideMessage(msg, chat) {
+  return db.upsert(
+    C.hidden,
+    { messageId: msg.id, chatId: msg.chatId || (chat && chat.id) || '', hiddenAt: new Date().toISOString() },
+    msg.id,
+  )
 }
 
 /* ───────── saved (starred) messages — per-user, private ───────── */
