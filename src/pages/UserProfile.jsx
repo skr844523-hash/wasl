@@ -207,7 +207,12 @@ export default function UserProfile() {
 
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="max-w-2xl mx-auto w-full px-4 py-8 flex flex-col items-center pb-[calc(var(--sab)+2rem)]">
-          <div className="rise">
+          {canSeePhoto && person.coverUrl ? (
+            <div className="w-full h-40 rounded-3xl overflow-hidden border border-line mb-[-2.75rem] rise">
+              <img src={person.coverUrl} alt="" className="w-full h-full object-cover" onError={(e) => { e.currentTarget.parentElement.style.display = 'none' }} />
+            </div>
+          ) : null}
+          <div className={'rise' + (canSeePhoto && person.coverUrl ? ' relative z-10' : '')}>
             {hasStory ? (
               <button onClick={() => nav('/stories?u=' + id)} className="tap rounded-full" aria-label="story">
                 <Avatar name={person.displayName} url={canSeePhoto ? person.avatarUrl : ''} size={104} ring={storyUnseen ? true : 'seen'} />

@@ -95,11 +95,13 @@ export default function Settings() {
   const [username, setUsername] = useState('')
   const [bio, setBio] = useState('')
   const [avatarUrl, setAvatarUrl] = useState('')
+  const [coverUrl, setCoverUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState('')
   const [diag, setDiag] = useState(() => pushState())
   const [pushBusy, setPushBusy] = useState(false)
   const fileRef = useRef(null)
+  const coverRef = useRef(null)
   const [ver, setVer] = useState('')
   const [upChk, setUpChk] = useState(null)
   const [upBusy, setUpBusy] = useState(false)
@@ -129,6 +131,7 @@ export default function Settings() {
     setUsername(profile.username || '')
     setBio(profile.bio || '')
     setAvatarUrl(profile.avatarUrl || '')
+    setCoverUrl(profile.coverUrl || '')
   }, [profile?.userId, editOpen])
 
   useEffect(() => {
@@ -158,6 +161,7 @@ export default function Settings() {
         username: clean || profile.username,
         bio: bio.trim(),
         avatarUrl,
+        coverUrl,
       })
       await refreshProfile()
       setEditOpen(false)
@@ -179,6 +183,16 @@ export default function Settings() {
     try {
       const up = await uploadMedia(f)
       setAvatarUrl(up.url)
+    } catch (e2) { notify(e2.code === 'TOO_LARGE' ? t('tooLarge') : t('error')) }
+  }
+
+  const pickCover = async (e) => {
+    const f = e.target.files && e.target.files[0]
+    e.target.value = ''
+    if (!f) return
+    try {
+      const up = await uploadMedia(f)
+      setCoverUrl(up.url)
     } catch (e2) { notify(e2.code === 'TOO_LARGE' ? t('tooLarge') : t('error')) }
   }
 
@@ -516,6 +530,16 @@ export default function Settings() {
           </button>
         }
       >
+        <div className="mb-4">
+          <label className="dim text-xs mb-1 block">{t('profileCover')}</label>
+          <button onClick={() => coverRef.current && coverRef.current.click()} className="relative w-full h-24 rounded-2xl overflow-hidden surface-2 border border-line tap">
+            {coverUrl ? <img src={coverUrl} alt="" className="w-full h-full object-cover" /> : null}
+            <span className="absolute bottom-2 end-2 brand-bg rounded-full p-1.5">
+              <Camera size={13} className="text-white" />
+            </span>
+          </button>
+          <input ref={coverRef} type="file" accept="image/*" className="hidden" onChange={pickCover} />
+        </div>
         <div className="flex justify-center mb-4">
           <button onClick={() => fileRef.current && fileRef.current.click()} className="relative tap">
             <Avatar name={displayName} url={avatarUrl} size={84} />
