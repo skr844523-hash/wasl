@@ -33,7 +33,7 @@ export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
-  if (!rateLimit(req, res, 'telegram', 30)) return
+  if (!rateLimit(req, res, 'telegram', 150)) return
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '')
     if (!m) return res.status(401).json({ error: 'auth' })
