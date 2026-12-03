@@ -102,7 +102,6 @@ export default function Chats() {
   }
 
   const { data: chats, loading } = useLiveShared(C.chats, { order: '-lastMessageAt', limit: 120 })
-  const [diagIdx, setDiagIdx] = useState(null)
   const recoveredRef = useRef(false)
   useEffect(() => {
     if (loading || (chats || []).length || recoveredRef.current) return
@@ -110,7 +109,6 @@ export default function Chats() {
     ;(async () => {
       const rows = await safe(db.selectShared(C.profiles, {}, { limit: 200 }), [])
       const r = await recoverChatIndex((rows || []).map((x) => x.userId).filter(Boolean))
-      setDiagIdx(r)
       if (r.found > 0) {
         try { if (!sessionStorage.getItem('wasl_recovered')) { sessionStorage.setItem('wasl_recovered', '1'); location.reload() } } catch (e) { /* ignore */ }
       }
@@ -591,7 +589,6 @@ export default function Chats() {
                 </p>
                 {noSearchHits && <p className="dim text-sm mt-1">{t('searchPrivacyNote')}</p>}
                 {!searchingNow && !archivedView && filter === 'all' && <p className="dim text-sm mt-1">{t('noChatsSub')}</p>}
-                {diagIdx && !searchingNow && filter === 'all' && <p className="dim text-[10px] mt-3 opacity-60" dir="ltr">{'ref ' + String(user.id).slice(-5) + ' idx ' + diagIdx.idx + (diagIdx.found ? ' recovered ' + diagIdx.found : '') + (diagIdx.error ? ' ' + diagIdx.error : '')}</p>}
                 {!searchingNow && !archivedView && filter === 'all' && (
                   <button onClick={() => setComposeOpen(true)} className="mt-5 brand-grad text-white text-sm font-bold rounded-2xl px-5 py-2.5 tap">
                     {t('newChat')}
