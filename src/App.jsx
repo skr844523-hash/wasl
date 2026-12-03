@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { MessageSquare, CircleDashed, Compass, Users, Settings as SettingsIcon, ShieldCheck } from 'lucide-react'
 import { LanguageProvider, ThemeProvider, useI18n } from './hooks/ui'
 import { SessionProvider, PrefsProvider, useSession } from './hooks/session'
@@ -154,6 +154,21 @@ function OwnerBrand() {
   return null
 }
 
+/* Invite links (#/i/<uid>) land here. The route must exist: without it the catch-all
+   redirects to /chats before the session listener can read the ref, and a signed-in
+   user who opens an invite loses it. We store the ref directly and nudge the session,
+   whose effect follows the inviter and opens their profile. */
+function InviteLanding() {
+  const { id } = useParams()
+  useEffect(() => {
+    if (id && /^[A-Za-z0-9_-]{6,64}$/.test(id)) {
+      try { localStorage.setItem('wasl_ref', id) } catch { /* ignore */ }
+      window.dispatchEvent(new Event('wasl:ref'))
+    }
+  }, [id])
+  return <Splash />
+}
+
 function Shell() {
   const { t } = useI18n()
   const { user, profile, loading } = useSession()
@@ -194,6 +209,7 @@ function Shell() {
           <Route path="/settings" element={<Settings />} />
           <Route path="/admin" element={<Admin />} />
           <Route path="/u/:id" element={<UserProfile />} />
+          <Route path="/i/:id" element={<InviteLanding />} />
           <Route path="/requests" element={<Requests />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="*" element={<Navigate to="/chats" replace />} />

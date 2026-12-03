@@ -52,10 +52,12 @@ export function SessionProvider({ children }) {
     const grab = (h) => { const m = /#?\/i\/([A-Za-z0-9_-]{6,64})/.exec(String(h || '')); if (m) { try { localStorage.setItem('wasl_ref', m[1]) } catch { /* ignore */ } return true } return false }
     grab(location.hash)
     const onHash = () => { if (grab(location.hash)) setRefTick((n) => n + 1) }
+    const onRef = () => setRefTick((n) => n + 1)
     window.addEventListener('hashchange', onHash)
+    window.addEventListener('wasl:ref', onRef)
     let sub
     try { CapApp.addListener('appUrlOpen', (e) => { const u = String((e && e.url) || ''); const i = u.indexOf('#'); if (grab(i >= 0 ? u.slice(i) : u)) setRefTick((n) => n + 1) }).then((h) => { sub = h }).catch(() => {}) } catch { /* ignore */ }
-    return () => { window.removeEventListener('hashchange', onHash); try { sub && sub.remove() } catch { /* ignore */ } }
+    return () => { window.removeEventListener('hashchange', onHash); window.removeEventListener('wasl:ref', onRef); try { sub && sub.remove() } catch { /* ignore */ } }
   }, [])
   useEffect(() => {
     if (!user || !profile) return
