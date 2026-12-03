@@ -5,6 +5,7 @@ import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramP
 
 function StickerMedia({ s }) {
   const src = useStickerSrc(s.url)
+  if (src === 'ERR') return <div className="w-full h-full surface-2 rounded-xl flex items-center justify-center dim text-lg">🚫</div>
   if (!src) return <div className="w-full h-full surface-2 rounded-xl animate-pulse" />
   return s.video ? <video src={src} muted playsInline preload="metadata" disablePictureInPicture className="w-full h-full object-contain pointer-events-none" /> : <img src={src} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
 }
@@ -43,7 +44,13 @@ export default function StickerTray({ onSend }) {
         setNote(parts.join(' · '))
       } catch (e) {
         console.error('tgimport', String(e && e.message))
-        setNote(String(e && e.message) === 'NOT_CONFIGURED' ? (ar ? 'استيراد تيليجرام لسه مش متفعّل.' : 'Telegram import is not set up yet.') : (ar ? 'تعذر قراءة الحزمة. اتأكد من اللينك.' : 'Could not read that pack. Check the link.'))
+        const m = String(e && e.message)
+        setNote(
+          m === 'NOT_CONFIGURED' ? (ar ? 'استيراد تيليجرام لسه مش متفعّل.' : 'Telegram import is not set up yet.')
+            : m === 'TIMEOUT' || m === 'NETWORK' ? (ar ? 'الشبكة بطيئة أو مش مستقرة. جرّب تاني.' : 'Slow or unstable connection. Try again.')
+            : m === 'BUSY' ? (ar ? 'طلبات كتير دلوقتي. استنى دقيقة وجرّب تاني.' : 'Too many requests. Wait a minute and try again.')
+            : (ar ? 'تعذر قراءة الحزمة. اتأكد من اللينك.' : 'Could not read that pack. Check the link.'),
+        )
       } finally { setBusy(false) }
       return
     }

@@ -174,6 +174,8 @@ export const EXTRA = {
     addCaption: 'نص على الصورة (اختياري)',
     storyDeleteConfirm: 'ستُحذف هذه الحالة نهائيًا عند الجميع.',
     storyPhotoUpload: 'اختيار صورة',
+    videoStory: 'فيديو',
+    storyVideoUpload: 'اختيار فيديو',
     storyHintTap: 'اضغط يمينًا للتالي ويسارًا للسابق',
 
     /* message requests + privacy-first discovery */
@@ -461,6 +463,8 @@ export const EXTRA = {
     addCaption: 'Caption on the photo (optional)',
     storyDeleteConfirm: 'This story will be removed for everyone.',
     storyPhotoUpload: 'Choose a photo',
+    videoStory: 'Video',
+    storyVideoUpload: 'Choose a video',
     storyHintTap: 'Tap right for the next story, left for the previous',
 
     /* message requests + privacy-first discovery */

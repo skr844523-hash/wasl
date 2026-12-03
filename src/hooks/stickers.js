@@ -103,8 +103,17 @@ async function tgCall(payload, wantBlob) {
   const u = fauth.currentUser
   if (!u) throw new Error('AUTH')
   const token = await u.getIdToken()
-  const res = await fetch(TELEGRAM_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload) })
+  const ctl = new AbortController()
+  const to = setTimeout(() => ctl.abort(), 20000)
+  let res
+  try {
+    res = await fetch(TELEGRAM_API, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token }, body: JSON.stringify(payload), signal: ctl.signal })
+  } catch (e) {
+    if (e && e.name === 'AbortError') throw new Error('TIMEOUT')
+    throw new Error('NETWORK')
+  } finally { clearTimeout(to) }
   if (res.status === 501) throw new Error('NOT_CONFIGURED')
+  if (res.status === 429) throw new Error('BUSY')
   if (!res.ok) throw new Error('REFUSED')
   return wantBlob ? res.blob() : res.json()
 }
@@ -144,7 +153,7 @@ export function useStickerSrc(url) {
   useEffect(() => {
     let live = true
     if (!String(url || '').startsWith('tg:')) { setSrc(url || ''); return undefined }
-    tgStickerSrc(url).then((s) => { if (live) setSrc(s) }).catch(() => { if (live) setSrc('') })
+    tgStickerSrc(url).then((s) => { if (live) setSrc(s) }).catch(() => { if (live) setSrc('ERR') })
     return () => { live = false }
   }, [url])
   return src

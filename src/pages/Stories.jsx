@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, X, Trash2, Eye, Image as ImageIcon, Type, Loader2, ChevronLeft, ChevronRight, Send,
-  Smile, EyeOff, BellOff, Check, Share2,
+  Smile, EyeOff, BellOff, Check, Share2, Video as VideoIcon,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { shareText, withFooter } from '../hooks/invite'
@@ -51,7 +51,9 @@ export default function Stories() {
   const [people, setPeople] = useState({})
   const [now, setNow] = useState(Date.now())
   const fileRef = useRef(null)
+  const vidRef = useRef(null)
   const [editFiles, setEditFiles] = useState(null)
+  const [vidDraft, setVidDraft] = useState(null) // File picked for a video story, previewed before publish
 
   const { data: stories, loading } = useLiveShared(C.stories, { order: '-createdAt', limit: 150 })
   const { data: views } = useLiveShared(C.storyViews, { limit: 600 })
@@ -141,6 +143,20 @@ export default function Stories() {
     } catch (e) { notify(t('error')) } finally { setBusy(false) }
   }
 
+  const publishVideo = async () => {
+    if (!vidDraft) return
+    setBusy(true)
+    try {
+      const up = await uploadMedia(vidDraft, { compress: false })
+      await addStory(profile, { type: 'video', mediaUrl: up.url, text: caption.trim() })
+      setVidDraft(null)
+      setCaption('')
+      setAddOpen(false)
+    } catch (e) {
+      notify(e.code === 'TOO_LARGE' ? t('tooLarge') : t('error'))
+    } finally { setBusy(false) }
+  }
+
   const publishEdited = async (outs) => {
     try {
       for (const o of outs) {
@@ -217,6 +233,7 @@ export default function Stories() {
     let elapsed = 0
     const tick = setInterval(() => {
       if (pausedRef.current) return
+      if (currentStory.type === 'video') return // video stories advance when the video ends
       elapsed += 90
       setProgress(Math.min(1, elapsed / STORY_MS))
       if (elapsed >= STORY_MS) { clearInterval(tick); step(1) }
@@ -349,6 +366,11 @@ export default function Stories() {
               </span>
             ) : null}
           </button>
+          {mine ? (
+            <button onClick={() => setAddOpen(true)} className="w-full mt-2 flex items-center justify-center gap-2 surface-2 border border-line rounded-2xl py-2 tap text-xs font-semibold txt">
+              <Plus size={14} className="brand-txt" /> {t('addStatus')}
+            </button>
+          ) : null}
 
           <div className="flex gap-2 mt-4 mb-2">
             {[['following', 'storiesFollowing'], ['everyone', 'storiesEveryone']].map(([k, l]) => (
@@ -368,7 +390,15 @@ export default function Stories() {
                   className="relative rounded-3xl overflow-hidden border border-line surface tap text-start"
                   style={{ minHeight: 180 }}
                 >
-                  {g.user.type === 'image' && g.user.mediaUrl ? (
+                  {g.user.type === 'video' && g.user.mediaUrl ? (
+                    <video
+                      src={g.user.mediaUrl}
+                      muted
+                      playsInline
+                      preload="metadata"
+                      className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+                    />
+                  ) : g.user.type === 'image' && g.user.mediaUrl ? (
                     <img
                       src={g.user.mediaUrl}
                       alt=""
@@ -450,7 +480,27 @@ export default function Stories() {
           >
             <ImageIcon size={16} /> {t('photoStory')}
           </button>
+          <button
+            onClick={() => setMode('video')}
+            className={'flex-1 flex items-center justify-center gap-2 rounded-2xl py-2.5 tap ' + (mode === 'video' ? 'brand-grad text-white' : 'surface-2 txt')}
+          >
+            <VideoIcon size={16} /> {t('videoStory')}
+          </button>
         </div>
+        <input
+          ref={vidRef}
+          type="file"
+          accept="video/*"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files && e.target.files[0]
+            e.target.value = ''
+            if (!f) return
+            if (f.size > 25 * 1024 * 1024) { notify(t('tooLarge')); return }
+            setCaption('')
+            setVidDraft(f)
+          }}
+        />
         <input
           ref={fileRef}
           type="file"
@@ -486,6 +536,37 @@ export default function Stories() {
             <button onClick={publishText} disabled={busy || !text.trim()} className="w-full brand-grad text-white font-bold rounded-2xl py-3 mt-4 tap disabled:opacity-50">
               {busy ? t('loading') : t('publish')}
             </button>
+          </>
+        ) : mode === 'video' ? (
+          <>
+            {vidDraft ? (
+              <div>
+                <video src={URL.createObjectURL(vidDraft)} controls playsInline className="w-full rounded-2xl max-h-64 bg-black" preload="metadata" />
+                <p className="dim text-[11px] mt-2 truncate">{vidDraft.name} · {(vidDraft.size / 1048576).toFixed(1)} MB</p>
+                <input
+                  value={caption}
+                  onChange={(e) => setCaption(e.target.value)}
+                  placeholder={t('addCaption')}
+                  className="w-full surface-2 border border-line rounded-2xl px-3 py-2.5 mt-2 txt outline-none text-sm"
+                />
+                <div className="flex gap-2 mt-3">
+                  <button onClick={() => setVidDraft(null)} disabled={busy} className="flex-1 surface-2 txt rounded-2xl py-2.5 tap text-sm font-semibold disabled:opacity-50">{t('cancel')}</button>
+                  <button onClick={publishVideo} disabled={busy} className="flex-1 brand-grad text-white font-bold rounded-2xl py-2.5 tap text-sm disabled:opacity-50">
+                    {busy ? t('loading') : t('publish')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="text-center py-6">
+                {busy ? (
+                  <p className="dim text-sm flex items-center justify-center gap-2"><Loader2 size={15} className="animate-spin" /> {t('loading')}</p>
+                ) : (
+                  <button onClick={() => vidRef.current && vidRef.current.click()} className="brand-grad text-white text-sm font-bold rounded-2xl px-5 py-2.5 tap">
+                    {t('storyVideoUpload')}
+                  </button>
+                )}
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -535,7 +616,7 @@ export default function Stories() {
                   <EyeOff size={18} className="text-white/80" />
                 </button>
               )}
-              <button onClick={() => { setPaused(true); shareText(lang, withFooter(lang, currentStory.type === 'image' ? (currentStory.text ? currentStory.text + '\n' : '') + currentStory.mediaUrl : currentStory.text || '')).finally(() => setPaused(false)) }} className="p-2" aria-label={t('shareStory')}>
+              <button onClick={() => { setPaused(true); shareText(lang, withFooter(lang, currentStory.type === 'image' || currentStory.type === 'video' ? (currentStory.text ? currentStory.text + '\n' : '') + currentStory.mediaUrl : currentStory.text || '')).finally(() => setPaused(false)) }} className="p-2" aria-label={t('shareStory')}>
                 <Share2 size={18} className="text-white/80" />
               </button>
               <button onClick={() => setViewer(null)} className="p-2" aria-label={t('close')}>
@@ -546,13 +627,32 @@ export default function Stories() {
 
           <div
             className="flex-1 min-h-0 relative flex items-center justify-center overflow-hidden"
-            style={{ background: currentStory.type === 'image' ? '#000' : currentStory.bg || '#0f3d31' }}
+            style={{ background: currentStory.type === 'image' || currentStory.type === 'video' ? '#000' : currentStory.bg || '#0f3d31' }}
             onPointerDown={() => setPaused(true)}
             onPointerUp={() => setPaused(false)}
             onPointerCancel={() => setPaused(false)}
             onPointerLeave={() => setPaused(false)}
           >
-            {currentStory.type === 'image' && currentStory.mediaUrl ? (
+            {currentStory.type === 'video' && currentStory.mediaUrl ? (
+              <>
+                <video
+                  src={currentStory.mediaUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="relative w-full h-full object-contain"
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onEnded={() => step(1)}
+                  onTimeUpdate={(e) => { const v = e.currentTarget; if (v.duration) setProgress(Math.min(1, v.currentTime / v.duration)) }}
+                />
+                {currentStory.text ? (
+                  <p className="absolute bottom-4 inset-x-4 text-white text-base font-semibold text-center bg-black/45 backdrop-blur rounded-2xl px-3 py-2 whitespace-pre-wrap break-words pointer-events-none">
+                    {currentStory.text}
+                  </p>
+                ) : null}
+              </>
+            ) : currentStory.type === 'image' && currentStory.mediaUrl ? (
               <>
                 <img
                   src={currentStory.mediaUrl}

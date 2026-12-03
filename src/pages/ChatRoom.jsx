@@ -48,7 +48,7 @@ function StickerBubble({ m }) {
   if (m.mediaUrl) {
     return (
       <button onClick={play} className="relative block tap" aria-label="sticker">
-        {m.mime === 'video/webm' ? (src ? <video src={src} muted loop autoPlay playsInline disablePictureInPicture className="w-36 h-36 object-contain pointer-events-none" /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />) : (src ? <img src={src} alt="" className="w-36 h-36 object-contain" onError={(e) => { e.currentTarget.style.opacity = 0.25 }} /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />)}
+        {src === 'ERR' ? <div className="w-36 h-36 surface-2 rounded-2xl flex items-center justify-center text-2xl dim">🚫</div> : m.mime === 'video/webm' ? (src ? <video src={src} muted loop autoPlay playsInline disablePictureInPicture className="w-36 h-36 object-contain pointer-events-none" /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />) : (src ? <img src={src} alt="" className="w-36 h-36 object-contain" onError={(e) => { e.currentTarget.style.opacity = 0.25 }} /> : <div className="w-36 h-36 surface-2 rounded-2xl animate-pulse" />)}
         {m.mediaName ? <span className={'absolute bottom-0 end-0 rounded-full px-1.5 py-0.5 text-[11px] text-white ' + (on ? 'bg-emerald-500' : 'bg-black/55')}>{on ? '🔊' : '▶'}</span> : null}
       </button>
     )
@@ -354,6 +354,8 @@ export default function ChatRoom() {
   const textRef = useRef(null)
   const fileRef = useRef(null)
   const imgRef = useRef(null)
+  const vidRef = useRef(null)
+  const [vidDraft, setVidDraft] = useState(null) // File picked for preview before sending
   const recTimer = useRef(null)
   const typingTimer = useRef(null)
   const recorderRef = useRef(null)
@@ -1239,6 +1241,7 @@ export default function ChatRoom() {
 
       <input ref={fileRef} type="file" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendFile(f) }} />
       <input ref={imgRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendFile(f) }} />
+      <input ref={vidRef} type="file" accept="video/*" className="hidden" onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 25 * 1024 * 1024) { showToast(t('tooLarge')); return } setVidDraft(f); setAttachOpen(false) }} />
 
       <Sheet open={pollOpen} onClose={() => setPollOpen(false)} title={t('poll')}>
         <div className="space-y-2">
@@ -1256,6 +1259,7 @@ export default function ChatRoom() {
         <div className="grid grid-cols-3 gap-3">
           {[
             { Icon: ImageIcon, label: t('photo'), on: () => imgRef.current && imgRef.current.click() },
+            { Icon: VideoIcon, label: t('video'), on: () => vidRef.current && vidRef.current.click() },
             { Icon: FileText, label: t('document'), on: () => fileRef.current && fileRef.current.click() },
             { Icon: MapPin, label: t('location'), on: sendLocation },
             { Icon: BarChart3, label: t('poll'), on: () => { setAttachOpen(false); setPollOpen(true) } },
@@ -1266,6 +1270,22 @@ export default function ChatRoom() {
             </button>
           ))}
         </div>
+      </Sheet>
+
+      <Sheet open={!!vidDraft} onClose={() => setVidDraft(null)} title={t('video')}>
+        {vidDraft && (
+          <div>
+            <video src={URL.createObjectURL(vidDraft)} controls playsInline className="w-full rounded-2xl max-h-72 bg-black" preload="metadata" />
+            <p className="dim text-[11px] mt-2 truncate">{vidDraft.name} · {(vidDraft.size / 1048576).toFixed(1)} MB</p>
+            <button
+              disabled={sendingFile}
+              onClick={() => { const f = vidDraft; setVidDraft(null); sendFile(f) }}
+              className="w-full brand-bg text-white text-sm font-bold rounded-xl py-2.5 mt-3 tap disabled:opacity-40"
+            >
+              {sendingFile ? t('loading') : t('send')}
+            </button>
+          </div>
+        )}
       </Sheet>
 
       <Sheet open={!!actionMsg} onClose={() => setActionMsg(null)} title={t('messageActions')}>
