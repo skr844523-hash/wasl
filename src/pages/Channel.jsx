@@ -39,8 +39,10 @@ export default function Channel() {
         const admin = await safe(social.canAdmin(row.groupId), false)
         if (alive) setCanPost(!!admin || row.ownerId === user.id)
       }
-      const mine = await safe(db.select('wasl_subs', { channelId: row.id }, { limit: 1 }), [])
-      if (alive && (mine || []).length) setSubscribed(true)
+      /* point read, not a filtered query: private paths have no .indexOn, so an
+         orderByChild query is refused and the sub state silently read as false */
+      const mine = await safe(db.get(C.subs, 's_' + row.id), null)
+      if (alive && mine) setSubscribed(true)
     })()
     return () => { alive = false }
   }, [id, user.id])

@@ -441,7 +441,7 @@ export default function ChatRoom() {
       }
       if (row.type === 'group' && row.groupId) {
         const [list, powers] = await Promise.all([
-          safe(social.getGroupMembers(row.groupId), []),
+          loadMembers(row.groupId),
           safe(social.getMyPowers(row.groupId), []),
         ])
         if (alive) {
@@ -860,7 +860,7 @@ export default function ChatRoom() {
     }
     const joined = await safe(social.inviteToGroup(chat.groupId, p.userId), null)
     if (joined === null) { setAddMemberOpen(false); showToast(t('error')); return }
-    const list = await safe(social.getGroupMembers(chat.groupId), [])
+    const list = await loadMembers(chat.groupId)
     setMembers(list || [])
     // the chat row carries the people to alert: without this a newly added member
     // would read the group but never hear about a new message
@@ -871,16 +871,31 @@ export default function ChatRoom() {
     showToast(t('contactAdded'))
   }
 
+  /* member rows carry only userId+role: join profiles so the sheet shows names and photos */
+  const loadMembers = async (groupId) => {
+    const list = (await safe(social.getGroupMembers(groupId), [])) || []
+    const ids = list.map((m) => m.userId).filter(Boolean)
+    if (ids.length) {
+      const rows = (await safe(db.selectShared(C.profiles, { userId: { in: ids.slice(0, 50) } }, { limit: 50 }), [])) || []
+      const byId = {}
+      for (const p of rows) byId[p.userId] = p
+      for (const m of list) {
+        const p = byId[m.userId]
+        if (p) { m.displayName = p.displayName || m.displayName; m.avatarUrl = p.avatarUrl || m.avatarUrl }
+      }
+    }
+    return list
+  }
   const promote = async (uid) => {
     await safe(social.appointAdmin(chat.groupId, uid), null)
-    const list = await safe(social.getGroupMembers(chat.groupId), [])
+    const list = await loadMembers(chat.groupId)
     setMembers(list || [])
     showToast(t('saved'))
   }
 
   const demote = async (uid) => {
     await safe(social.revokeAdmin(chat.groupId, uid), null)
-    const list = await safe(social.getGroupMembers(chat.groupId), [])
+    const list = await loadMembers(chat.groupId)
     setMembers(list || [])
     showToast(t('saved'))
   }
