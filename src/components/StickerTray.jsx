@@ -1,7 +1,13 @@
 import { useRef, useState } from 'react'
 import { Plus, Link2, Image as ImageIcon, Music, Loader2, Trash2, Volume2, X } from 'lucide-react'
 import { useI18n } from '../hooks/ui'
-import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramPackName, importTelegramPack } from '../hooks/stickers'
+import { BUILTIN, loadLib, removeFromLib, addFromFiles, importFromUrl, telegramPackName, importTelegramPack, useStickerSrc } from '../hooks/stickers'
+
+function StickerMedia({ s }) {
+  const src = useStickerSrc(s.url)
+  if (!src) return <div className="w-full h-full surface-2 rounded-xl animate-pulse" />
+  return s.video ? <video src={src} muted playsInline preload="metadata" disablePictureInPicture className="w-full h-full object-contain pointer-events-none" /> : <img src={src} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />
+}
 
 export default function StickerTray({ onSend }) {
   const { lang } = useI18n()
@@ -71,7 +77,7 @@ export default function StickerTray({ onSend }) {
             {lib.map((s) => (
               <div key={s.id} className="relative">
                 <button onClick={() => (edit ? null : onSend({ mediaUrl: s.url, mediaName: s.sound || '', video: !!s.video }))} className="w-full aspect-square rounded-xl overflow-hidden tap">
-                  {s.video ? <video src={s.url} muted playsInline preload="metadata" disablePictureInPicture className="w-full h-full object-contain pointer-events-none" /> : <img src={s.url} alt="" draggable={false} className="w-full h-full object-contain pointer-events-none" />}
+                  <StickerMedia s={s} />
                 </button>
                 {s.sound && <Volume2 size={13} className="absolute bottom-1 end-1 text-white drop-shadow" />}
                 {edit && <button onClick={() => setLib(removeFromLib(s.id))} className="absolute -top-1 -end-1 bg-red-500 rounded-full p-1" aria-label="delete"><Trash2 size={11} className="text-white" /></button>}

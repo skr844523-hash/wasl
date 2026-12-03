@@ -1,7 +1,7 @@
-// Stickers: a personal library kept on the device (the pictures and sounds themselves live in
-// his own Cloudinary), plus a safe importer. Imports never run or open anything from the link:
-// the server only passes on real image/audio bytes, images are redrawn through a canvas here,
-// and the clean copy is uploaded to his own storage.
+// Stickers: a personal library kept on the device. Imported Telegram stickers are NEVER
+// copied to our hosting: the library stores a 'tg:FILE_ID' reference and the bytes stream
+// through the server proxy on demand (cached in memory). User-made stickers upload normally.
+import { useEffect, useState } from 'react'
 import { fauth } from '../sdk/firebase'
 import { PUSH_API } from '../sdk/fcm'
 import { uploadMedia } from './wasl'
@@ -117,15 +117,35 @@ export async function importTelegramPack(name, onProgress) {
   let added = 0, failed = 0
   for (let i = 0; i < items.length; i++) {
     try {
-      const blob = await tgCall({ file: items[i].id }, true)
-      let url, video = false
-      if (blob.type === 'video/webm') { url = await uploadSticker(new File([blob], 'sticker.webm', { type: 'video/webm' })); video = true }
-      else if (/^image\//.test(blob.type)) url = await uploadSticker(await cleanImage(blob))
-      else { failed += 1; if (onProgress) onProgress(added, items.length); continue }
-      addToLib({ url, sound: '', video })
+      addToLib({ url: 'tg:' + items[i].id, sound: '', video: items[i].video })
       added += 1
     } catch (e) { failed += 1 }
     if (onProgress) onProgress(added, items.length)
   }
   return { added, skipped: animated + failed, animated, failed, total: all.length, title: set.title || name }
+}
+
+/* Resolve a sticker url for rendering. 'tg:FILE_ID' streams through the proxy (auth headers
+   via fetch, then an object URL), cached in memory; anything else is used as-is. */
+const tgCache = new Map()
+export async function tgStickerSrc(url) {
+  if (!String(url).startsWith('tg:')) return url
+  const hit = tgCache.get(url)
+  if (hit) return hit
+  const p = tgCall({ file: url.slice(3) }, true)
+    .then((blob) => { const o = URL.createObjectURL(blob); tgCache.set(url, o); return o })
+    .catch((e) => { if (tgCache.get(url) === p) tgCache.delete(url); throw e })
+  tgCache.set(url, p)
+  return p
+}
+
+export function useStickerSrc(url) {
+  const [src, setSrc] = useState(String(url || '').startsWith('tg:') ? '' : url)
+  useEffect(() => {
+    let live = true
+    if (!String(url || '').startsWith('tg:')) { setSrc(url || ''); return undefined }
+    tgStickerSrc(url).then((s) => { if (live) setSrc(s) }).catch(() => { if (live) setSrc('') })
+    return () => { live = false }
+  }, [url])
+  return src
 }
