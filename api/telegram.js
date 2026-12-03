@@ -1,6 +1,7 @@
 // WASL Telegram sticker import (Vercel serverless, free). Signed-in callers only.
 // The bot token lives only in the Vercel env var TELEGRAM_BOT_TOKEN and never leaves the server.
 // Only static WebP and WebM video stickers are passed on (checked by file signature); animated .tgs are skipped.
+import { rateLimit } from './_ratelimit.js'
 import dns from 'node:dns/promises'
 import net from 'node:net'
 
@@ -32,6 +33,7 @@ export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
+  if (!rateLimit(req, res, 'telegram', 30)) return
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '')
     if (!m) return res.status(401).json({ error: 'auth' })

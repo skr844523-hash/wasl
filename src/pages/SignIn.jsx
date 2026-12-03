@@ -13,6 +13,7 @@ export default function SignIn() {
   const [showPw, setShowPw] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [okMsg, setOkMsg] = useState('')
 
   const errText = (e) => {
     const c = (e && e.code) || ''
@@ -30,6 +31,17 @@ export default function SignIn() {
   const submit = async () => {
     if (busy) return
     setErr('')
+    setOkMsg('')
+    if (mode === 'reset') {
+      if (!email.trim()) { setErr(t('authBadEmail')); return }
+      setBusy(true)
+      try {
+        await auth.resetPassword(email.trim())
+        setOkMsg(t('authResetSent'))
+      } catch (e) { setErr(errText(e)) }
+      setBusy(false)
+      return
+    }
     if (!email.trim() || !password) { setErr(t('authFillAll')); return }
     if (mode === 'signup' && !name.trim()) { setErr(t('displayName')); return }
     setBusy(true)
@@ -110,7 +122,7 @@ export default function SignIn() {
             {['signin', 'signup'].map((m) => (
               <button
                 key={m}
-                onClick={() => { setMode(m); setErr('') }}
+                onClick={() => { setMode(m); setErr(''); setOkMsg('') }}
                 className={
                   'flex-1 py-2 rounded-xl text-sm font-bold tap ' +
                   (mode === m ? 'brand-grad text-white' : 'dim')
@@ -148,8 +160,9 @@ export default function SignIn() {
             />
           </div>
 
-          <div className="flex items-center gap-2 surface border border-line rounded-2xl px-3.5">
-            <Lock size={16} className="dim shrink-0" />
+          {mode !== 'reset' && (
+            <div className="flex items-center gap-2 surface border border-line rounded-2xl px-3.5">
+              <Lock size={16} className="dim shrink-0" />
             <input
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -164,8 +177,16 @@ export default function SignIn() {
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
+          )}
+
+          {mode === 'signin' && (
+            <button onClick={() => { setMode('reset'); setErr(''); setOkMsg('') }} className="dim text-xs mt-2.5 tap">
+              {t('authForgot')}
+            </button>
+          )}
 
           {err ? <p className="text-red-400 text-xs mt-2.5 leading-relaxed">{err}</p> : null}
+          {okMsg ? <p className="text-green-400 text-xs mt-2.5 leading-relaxed">{okMsg}</p> : null}
 
           <button
             onClick={submit}
@@ -174,8 +195,14 @@ export default function SignIn() {
             style={{ boxShadow: '0 14px 40px -18px rgb(var(--glow) / 0.9)' }}
           >
             {busy && <Loader2 size={18} className="animate-spin" />}
-            {mode === 'signin' ? t('authSignIn') : t('authSignUp')}
+            {mode === 'reset' ? t('authResetSend') : mode === 'signin' ? t('authSignIn') : t('authSignUp')}
           </button>
+
+          {mode === 'reset' && (
+            <button onClick={() => { setMode('signin'); setErr(''); setOkMsg('') }} className="w-full dim text-xs mt-3 tap">
+              {t('authBackToSignIn')}
+            </button>
+          )}
 
           <div className="flex items-center gap-3 my-3.5">
             <span className="flex-1 h-px bg-[var(--line)]" />

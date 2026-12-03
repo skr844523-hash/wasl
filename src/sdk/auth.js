@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   updateProfile as fbUpdateProfile,
   signOut as fbSignOut,
   deleteUser as fbDeleteUser,
@@ -168,6 +169,18 @@ export const auth = {
   },
 
   async signInWithGoogle() { return googleSignIn() },
+
+  // Emails a reset link through Firebase Auth. Same errors as sign-in; user-not-found
+  // is reported as BAD_CREDENTIALS (Firebase enumeration protection may hide it anyway).
+  async resetPassword(email) {
+    start()
+    try {
+      await sendPasswordResetEmail(fauth, String(email || '').trim())
+      return true
+    } catch (e) {
+      throw mapAuthError(e)
+    }
+  },
 
   async signOut() {
     try { await dropFcmToken() } catch { /* ignore */ }

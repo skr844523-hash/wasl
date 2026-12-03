@@ -1,5 +1,6 @@
 // WASL link preview (Vercel serverless, free). Signed-in callers only. Blocks private
 // addresses, follows few redirects, caps time and size, returns title/description/image.
+import { rateLimit } from './_ratelimit.js'
 import dns from 'node:dns/promises'
 import net from 'node:net'
 
@@ -62,6 +63,7 @@ export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
+  if (!rateLimit(req, res, 'preview', 60)) return
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '')
     if (!m) return res.status(401).json({ error: 'auth' })

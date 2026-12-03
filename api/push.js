@@ -1,5 +1,6 @@
 // WASL push sender (Vercel serverless, free). Verifies the caller's Firebase login,
 // then sends an FCM message to the recipient's registered devices. Plain REST, no SDK.
+import { rateLimit } from './_ratelimit.js'
 import crypto from 'node:crypto'
 
 const PROJECT = 'wasl-5adea'
@@ -54,6 +55,7 @@ export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
+  if (!rateLimit(req, res, 'push', 60)) return
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '')
     if (!m) return res.status(401).json({ error: 'auth', sent: 0 })

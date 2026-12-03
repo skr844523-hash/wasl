@@ -1,6 +1,7 @@
 // WASL sticker import (Vercel serverless, free). Signed-in callers only. Fetches ONE https file,
 // blocks private addresses, caps time and size, and only passes on real image/audio bytes
 // (checked by file signature, never by name or header). Anything else is refused.
+import { rateLimit } from './_ratelimit.js'
 import dns from 'node:dns/promises'
 import net from 'node:net'
 
@@ -70,6 +71,7 @@ export default async function handler(req, res) {
   cors(res)
   if (req.method === 'OPTIONS') return res.status(204).end()
   if (req.method !== 'POST') return res.status(405).json({ error: 'method' })
+  if (!rateLimit(req, res, 'sticker', 30)) return
   try {
     const m = /^Bearer (.+)$/.exec(req.headers.authorization || '')
     if (!m) return res.status(401).json({ error: 'auth' })
