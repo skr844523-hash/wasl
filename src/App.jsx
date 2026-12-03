@@ -14,7 +14,7 @@ import ChatRoom from './pages/ChatRoom'
 import Contacts from './pages/Contacts'
 import UpdatePrompt from './components/UpdatePrompt'
 import { CallProvider } from './components/CallUI'
-import { RolesProvider } from './hooks/roles'
+import { RolesProvider, useRoles } from './hooks/roles'
 import Stories from './pages/Stories'
 import Discover from './pages/Discover'
 import Channel from './pages/Channel'
@@ -36,6 +36,7 @@ const NAV = [
 function SideNav({ unread = 0 }) {
   const { t } = useI18n()
   const { profile, user, isOwner } = useSession()
+  const { isStaff } = useRoles()
   const nav = useNavigate()
   const loc = useLocation()
 
@@ -66,7 +67,7 @@ function SideNav({ unread = 0 }) {
 
       <nav className="flex-1 px-3 space-y-1 overflow-y-auto">
         {NAV.map(({ to, key, Icon }) => item(to, Icon, t(key), loc.pathname === to))}
-        {isOwner && item('/admin', ShieldCheck, t('adminPanel'), loc.pathname === '/admin')}
+        {(isOwner || isStaff) && item('/admin', ShieldCheck, t('adminPanel'), loc.pathname === '/admin')}
       </nav>
 
       <div className="p-3">

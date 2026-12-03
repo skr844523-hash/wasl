@@ -15,6 +15,7 @@ import { files } from '../sdk/files'
 import { useLive } from '../sdk/useLive'
 import { useI18n, useTheme } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
+import { useRoles } from '../hooks/roles'
 import { shareInvite } from '../hooks/invite'
 import { C, privacyOf, safe, updateProfile, uploadMedia } from '../hooks/wasl'
 import { enablePush, notifyPrefOf, pushState, sendTestPush } from '../hooks/notify'
@@ -84,6 +85,7 @@ export default function Settings() {
   const { t, lang, setLang } = useI18n()
   const { theme, setTheme } = useTheme()
   const { user, profile, isOwner, refreshProfile } = useSession()
+  const { isStaff } = useRoles()
   const prefs = usePrefs()
   const nav = useNavigate()
 
@@ -494,7 +496,7 @@ export default function Settings() {
             <Row Icon={Info} color="#64748b" label={t('about')} onClick={() => setInfo('about')} />
             <Row Icon={FileText} color="#64748b" label={t('terms')} onClick={() => setInfo('terms')} />
             <Row Icon={ShieldCheck} color="#64748b" label={t('privacyPolicy')} onClick={() => setInfo('privacy')} />
-            {isOwner && <Row Icon={ShieldCheck} color="#8b5cf6" label={t('adminPanel')} onClick={() => nav('/admin')} />}
+            {(isOwner || isStaff) && <Row Icon={ShieldCheck} color="#8b5cf6" label={t('adminPanel')} onClick={() => nav('/admin')} />}
           </div>
 
           <div className={section}>
