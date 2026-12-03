@@ -748,7 +748,11 @@ export default function ChatRoom() {
 
   const doDelete = async (m) => {
     setActionMsg(null)
-    try { await deleteMessage(m.id) } catch (e) { showToast(t('error')) }
+    try {
+      // a deleted message must not survive in the pinned banner
+      if (pinned && pinned.messageId === m.id) await safe(unpinMessage(chat), null)
+      await deleteMessage(m.id)
+    } catch (e) { showToast(t('error')) }
   }
 
   const doStar = async (m) => {
