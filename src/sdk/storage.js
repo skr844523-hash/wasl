@@ -48,3 +48,12 @@ export const storage = {
     return { url: json.secure_url, name: fname, size: file.size || 0, mime: file.type || '' }
   },
 }
+
+// First-frame poster for a Cloudinary video URL (so_0 + .jpg); '' for non-Cloudinary URLs.
+export function videoPoster(url, w = 480, h = 640) {
+  const s = String(url || '')
+  const m = /^(https:\/\/res\.cloudinary\.com\/[^/]+\/video\/upload\/)(.*)$/.exec(s)
+  if (!m) return ''
+  const rest = m[2].replace(/\.(mp4|webm|mov|m4v|ogv|avi|mkv|3gp)(\?.*)?$/i, '')
+  return m[1] + 'so_0,w_' + w + ',h_' + h + ',c_fill,q_auto,f_jpg/' + rest + '.jpg'
+}

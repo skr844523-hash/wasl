@@ -19,6 +19,10 @@ export async function initFcm(openUrl, showLocal) {
   if (!Capacitor.isNativePlatform()) return false
   const P = await load()
   if (!P) return false
+  // record the last registration outcome so support can see it in RTDB
+  const mark = (s, extra) => {
+    try { const u = fauth.currentUser; if (u) set(ref(rtdb, 'fcm_status/' + u.uid), { s, extra: String(extra || '').slice(0, 300), at: Date.now() }).catch(() => {}) } catch { /* ignore */ }
+  }
   try {
     if (!wired) {
       wired = true
@@ -26,8 +30,9 @@ export async function initFcm(openUrl, showLocal) {
         current = t.value
         const u = fauth.currentUser
         if (u && current) await set(ref(rtdb, 'fcm/' + u.uid + '/' + current), Date.now()).catch(() => {})
+        mark('ok')
       })
-      await P.addListener('registrationError', (e) => console.warn('[wasl] fcm', e))
+      await P.addListener('registrationError', (e) => { console.warn('[wasl] fcm', e); mark('error', e && (e.error || e.message || JSON.stringify(e))) })
       await P.addListener('pushNotificationReceived', (n) => { try { showLocal && showLocal({ title: n.title, body: n.body }) } catch { /* ignore */ } })
       await P.addListener('pushNotificationActionPerformed', (a) => {
         const url = a && a.notification && a.notification.data && a.notification.data.url
@@ -39,10 +44,11 @@ export async function initFcm(openUrl, showLocal) {
     }
     let perm = await P.checkPermissions()
     if (perm.receive !== 'granted') perm = await P.requestPermissions()
-    if (perm.receive !== 'granted') return false
+    if (perm.receive !== 'granted') { mark('no-permission'); return false }
     await P.register()
+    mark('registered')
     return true
-  } catch (e) { console.warn('[wasl] fcm init', e); return false }
+  } catch (e) { console.warn('[wasl] fcm init', e); mark('init-error', e && (e.message || String(e))); return false }
 }
 
 export async function dropFcmToken() {

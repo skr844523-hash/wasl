@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Plus, X, Trash2, Eye, Image as ImageIcon, Type, Loader2, ChevronLeft, ChevronRight, Send,
-  Smile, EyeOff, BellOff, Check, Share2, Video as VideoIcon,
+  Smile, EyeOff, BellOff, Check, Share2, Video as VideoIcon, Play,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { shareText, withFooter } from '../hooks/invite'
@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import StoryEditor from '../components/StoryEditor'
 import { db } from '../sdk/db'
+import { videoPoster } from '../sdk/storage'
 import { useLive, useLiveShared } from '../sdk/useLive'
 import { useI18n } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
@@ -46,6 +47,7 @@ export default function Stories() {
   const [sendingReply, setSendingReply] = useState(false)
   const [reactOpen, setReactOpen] = useState(false)
   const [viewersOpen, setViewersOpen] = useState(false)
+  const viewerDrag = useRef(0)
   const [storyViewers, setStoryViewers] = useState([])
   const [mutedOpen, setMutedOpen] = useState(false)
   const [people, setPeople] = useState({})
@@ -393,6 +395,7 @@ export default function Stories() {
                   {g.user.type === 'video' && g.user.mediaUrl ? (
                     <video
                       src={g.user.mediaUrl}
+                      poster={videoPoster(g.user.mediaUrl) || undefined}
                       muted
                       playsInline
                       preload="metadata"
@@ -410,6 +413,13 @@ export default function Stories() {
                     <div className="absolute inset-0" style={{ background: g.user.bg || '#0f3d31' }} />
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/10 to-black/20" />
+                  {g.user.type === 'video' && g.user.mediaUrl ? (
+                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                      <span className="w-10 h-10 rounded-full bg-black/45 backdrop-blur flex items-center justify-center border border-white/30">
+                        <Play size={16} className="text-white ms-0.5" fill="currentColor" />
+                      </span>
+                    </div>
+                  ) : null}
                   <div className="relative p-3 flex flex-col h-full justify-between" style={{ minHeight: 180 }}>
                     <div className={'p-0.5 rounded-full w-fit ' + (unseen ? 'brand-grad' : 'opacity-70')}>
                       <div className="p-0.5 rounded-full" style={{ background: 'rgba(0,0,0,0.4)' }}>
@@ -587,7 +597,16 @@ export default function Stories() {
 
       {/* ───── viewer ───── */}
       {viewer && currentStory && activeGroup && (
-        <div className="fixed inset-0 z-50 bg-black flex flex-col" style={{ height: 'var(--visual-height, 100dvh)' }}>
+        <div
+          className="fixed inset-0 z-50 bg-black flex flex-col"
+          style={{ height: 'var(--visual-height, 100dvh)' }}
+          onTouchStart={(e) => { viewerDrag.current = e.touches[0].clientY }}
+          onTouchEnd={(e) => {
+            const dy = e.changedTouches[0].clientY - (viewerDrag.current || 0)
+            viewerDrag.current = 0
+            if (dy > 90) setViewer(null)
+          }}
+        >
           <div className="flex gap-1 p-2 shrink-0" style={{ paddingTop: 'calc(max(var(--sat), 14px) + 0.5rem)' }}>
             {activeGroup.items.map((s, i) => (
               <span key={s.id} className="flex-1 h-[3px] rounded-full overflow-hidden bg-white/25">
@@ -637,6 +656,7 @@ export default function Stories() {
               <>
                 <video
                   src={currentStory.mediaUrl}
+                  poster={videoPoster(currentStory.mediaUrl, 720, 1280) || undefined}
                   controls
                   autoPlay
                   playsInline

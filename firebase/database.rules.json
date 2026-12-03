@@ -284,6 +284,12 @@
           ".write": "auth != null && auth.uid === $owner"
         }
       }
+    },
+    "fcm_status": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
     }
   }
 }
