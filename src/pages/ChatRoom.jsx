@@ -358,6 +358,7 @@ export default function ChatRoom() {
   const imgRef = useRef(null)
   const vidRef = useRef(null)
   const [vidDraft, setVidDraft] = useState(null) // File picked for preview before sending
+  const [vidErr, setVidErr] = useState(false)
   const recTimer = useRef(null)
   const typingTimer = useRef(null)
   const recorderRef = useRef(null)
@@ -1293,14 +1294,15 @@ export default function ChatRoom() {
         </div>
       </Sheet>
 
-      <Sheet open={!!vidDraft} onClose={() => setVidDraft(null)} title={t('video')}>
+      <Sheet open={!!vidDraft} onClose={() => { setVidDraft(null); setVidErr(false) }} title={t('video')}>
         {vidDraft && (
           <div>
-            <video src={URL.createObjectURL(vidDraft)} controls playsInline className="w-full rounded-2xl max-h-72 bg-black" preload="metadata" />
+            <video src={URL.createObjectURL(vidDraft)} onLoadedMetadata={() => setVidErr(false)} onError={() => setVidErr(true)} controls playsInline className="w-full rounded-2xl max-h-72 bg-black" preload="metadata" />
             <p className="dim text-[11px] mt-2 truncate">{vidDraft.name} · {(vidDraft.size / 1048576).toFixed(1)} MB</p>
+            {vidErr ? <p className="text-red-400 text-xs text-center mt-2">{t('badVideo')}</p> : null}
             <button
-              disabled={sendingFile}
-              onClick={() => { const f = vidDraft; setVidDraft(null); sendFile(f) }}
+              disabled={sendingFile || vidErr}
+              onClick={() => { const f = vidDraft; setVidDraft(null); setVidErr(false); sendFile(f) }}
               className="w-full brand-bg text-white text-sm font-bold rounded-xl py-2.5 mt-3 tap disabled:opacity-40"
             >
               {sendingFile ? t('loading') : t('send')}

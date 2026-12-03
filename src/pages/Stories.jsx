@@ -55,7 +55,8 @@ export default function Stories() {
   const fileRef = useRef(null)
   const vidRef = useRef(null)
   const [editFiles, setEditFiles] = useState(null)
-  const [vidDraft, setVidDraft] = useState(null) // File picked for a video story, previewed before publish
+  const [vidDraft, setVidDraft] = useState(null)
+  const [vidErr, setVidErr] = useState(false) // File picked for a video story, previewed before publish
 
   const { data: stories, loading } = useLiveShared(C.stories, { order: '-createdAt', limit: 150 })
   const { data: views } = useLiveShared(C.storyViews, { limit: 600 })
@@ -551,7 +552,8 @@ export default function Stories() {
           <>
             {vidDraft ? (
               <div>
-                <video src={URL.createObjectURL(vidDraft)} controls playsInline className="w-full rounded-2xl max-h-64 bg-black" preload="metadata" />
+                <video src={URL.createObjectURL(vidDraft)} onLoadedMetadata={() => setVidErr(false)} onError={() => setVidErr(true)} controls playsInline className="w-full rounded-2xl max-h-64 bg-black" preload="metadata" />
+                {vidErr ? <p className="text-red-400 text-xs text-center mt-2">{t('badVideo')}</p> : null}
                 <p className="dim text-[11px] mt-2 truncate">{vidDraft.name} · {(vidDraft.size / 1048576).toFixed(1)} MB</p>
                 <input
                   value={caption}
@@ -560,8 +562,8 @@ export default function Stories() {
                   className="w-full surface-2 border border-line rounded-2xl px-3 py-2.5 mt-2 txt outline-none text-sm"
                 />
                 <div className="flex gap-2 mt-3">
-                  <button onClick={() => setVidDraft(null)} disabled={busy} className="flex-1 surface-2 txt rounded-2xl py-2.5 tap text-sm font-semibold disabled:opacity-50">{t('cancel')}</button>
-                  <button onClick={publishVideo} disabled={busy} className="flex-1 brand-grad text-white font-bold rounded-2xl py-2.5 tap text-sm disabled:opacity-50">
+                  <button onClick={() => { setVidDraft(null); setVidErr(false) }} disabled={busy} className="flex-1 surface-2 txt rounded-2xl py-2.5 tap text-sm font-semibold disabled:opacity-50">{t('cancel')}</button>
+                  <button onClick={publishVideo} disabled={busy || vidErr} className="flex-1 brand-grad text-white font-bold rounded-2xl py-2.5 tap text-sm disabled:opacity-50">
                     {busy ? t('loading') : t('publish')}
                   </button>
                 </div>
