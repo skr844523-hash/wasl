@@ -5,7 +5,7 @@ import { ArrowRight, ArrowLeft, MessageCircle, UserPlus, Ban, Flag, Loader2, Sha
 import Avatar from '../components/Avatar'
 import Sheet from '../components/Sheet'
 import { db } from '../sdk/db'
-import { useI18n } from '../hooks/ui'
+import { useI18n, countNoun } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
 import { useLiveShared } from '../sdk/useLive'
@@ -237,7 +237,7 @@ export default function UserProfile() {
           {!isMe && (followsMe || mutual > 0) ? (
             <div className="flex gap-2 mt-2 flex-wrap justify-center">
               {followsMe ? <span className="surface-2 txt text-[11px] px-2.5 py-1 rounded-full">{t('followsYou')}</span> : null}
-              {mutual > 0 ? <span className="surface-2 dim text-[11px] px-2.5 py-1 rounded-full">{mutual} {t('mutualN')}</span> : null}
+              {mutual > 0 ? <span className="surface-2 dim text-[11px] px-2.5 py-1 rounded-full">{countNoun(lang, 'mutual', mutual)}</span> : null}
             </div>
           ) : null}
 

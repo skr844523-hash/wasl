@@ -20,7 +20,7 @@ import Verified from '../components/Verified'
 import { social } from '../sdk/social'
 import { aiErrorKey, aiPolish, aiTranslate } from '../hooks/gemini'
 import { useLive, useLiveShared } from '../sdk/useLive'
-import { useI18n } from '../hooks/ui'
+import { useI18n, countNoun } from '../hooks/ui'
 import { useStickerSrc, useVideoPoster } from '../hooks/stickers'
 import { useSession, usePrefs } from '../hooks/session'
 import { useChatPresence, useOnline } from '../hooks/presence'
@@ -175,7 +175,7 @@ function PollBody({ m, mine, votes, meId, onVote, t }) {
           </button>
         )
       })}
-      <p className={'text-[10.5px] ' + (mine ? 'text-white/60' : 'dim')}>{total} {t('pollVotes')}</p>
+      <p className={'text-[10.5px] ' + (mine ? 'text-white/60' : 'dim')}>{countNoun(lang, 'votes', total)}</p>
     </div>
   )
 }
@@ -965,7 +965,7 @@ export default function ChatRoom() {
       : chat?.type === 'dm'
         ? (privacyOf(partner).lastSeen === false ? t('offline') : lastSeenLabel(partner?.lastSeen, lang, t))
         : chat?.type === 'group'
-          ? (members.length || (chat.members || []).length) + ' ' + t('members')
+          ? countNoun(lang, 'members', members.length || (chat.members || []).length)
           : t('channel')
 
   // a placeholder is hidden the moment its saved row is in the list (never shown twice)
@@ -1468,7 +1468,7 @@ export default function ChatRoom() {
         {chat?.type === 'group' && (
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="dim text-xs">{t('members')} · {members.length}</p>
+              <p className="dim text-xs">{countNoun(lang, 'members', members.length)}</p>
               {canManage ? (
                 <button onClick={() => setAddMemberOpen(true)} className="flex items-center gap-1 text-xs brand-txt tap">
                   <UserPlus size={14} /> {t('addMembers')}

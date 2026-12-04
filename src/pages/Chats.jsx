@@ -9,7 +9,7 @@ import Sheet from '../components/Sheet'
 import { NewChatSheet, NewGroupSheet, NewChannelSheet } from '../components/Compose'
 import { useLive, useLiveShared } from '../sdk/useLive'
 import { db, recoverChatIndex } from '../sdk/db'
-import { useI18n } from '../hooks/ui'
+import { useI18n, countNoun } from '../hooks/ui'
 import { useSession, usePrefs } from '../hooks/session'
 import { useOnline } from '../hooks/presence'
 import { useInbox } from './Notifications'
@@ -624,7 +624,7 @@ export default function Chats() {
                       <span className="flex items-center gap-1.5">
                         <span className="truncate text-[15px] txt font-semibold">{c.title}</span>
                         <span className="ms-auto text-[11px] dim shrink-0">
-                          {c.subscribers || 0} {t('subscribers')}
+                          {countNoun(lang, 'subscribers', c.subscribers || 0)}
                         </span>
                       </span>
                       <span className="block text-[13px] dim truncate">

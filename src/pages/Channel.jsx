@@ -6,7 +6,7 @@ import Avatar from '../components/Avatar'
 import { db } from '../sdk/db'
 import { social } from '../sdk/social'
 import { useLiveShared } from '../sdk/useLive'
-import { useI18n } from '../hooks/ui'
+import { useI18n, countNoun } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import { C, clockLabel, dayLabel, dayKey, safe, subscribeChannel, uploadMedia } from '../hooks/wasl'
 import { notifyChannelPost } from '../hooks/notify'
@@ -149,7 +149,7 @@ export default function Channel() {
           <div className="min-w-0 flex-1">
             <p className="txt font-bold truncate text-[15px]">{channel?.title || '…'}</p>
             <p className="dim text-[11px] truncate">
-              @{channel?.handle || 'channel'} · {channel?.subscribers || 0} {t('subscribers')}
+              @{channel?.handle || 'channel'} · {countNoun(lang, 'subscribers', channel?.subscribers || 0)}
             </p>
           </div>
           {channel && channel.ownerId !== user.id && !subscribed && (

@@ -1,6 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { X, Pencil, Type, Smile, Crop, RotateCw, Undo2, Wand2, Check, Loader2, Plus } from 'lucide-react'
 import { useI18n } from '../hooks/ui'
+import StickerTray from './StickerTray'
+
+/* sticker images are loaded once and shared between the preview canvas and the final export */
+const stickerImgs = new Map()
+function loadStickerImg(url) {
+  if (stickerImgs.has(url)) return stickerImgs.get(url)
+  const p = new Promise((resolve) => {
+    const im = new Image()
+    im.crossOrigin = 'anonymous'
+    im.onload = () => resolve(im)
+    im.onerror = () => resolve(null)
+    im.src = url
+  })
+  stickerImgs.set(url, p)
+  return p
+}
 
 /* A phone-friendly photo editor for statuses: crop, rotate, draw, text, stickers, filters, caption.
    Everything happens on a canvas inside the app; only the finished picture is uploaded. */
@@ -77,6 +93,15 @@ function paint(canvas, st) {
     ctx.stroke()
   }
   for (const it of st.items) {
+    if (it.kind === 'img') {
+      const im = stickerImgs.get(it.url)
+      if (im && im instanceof HTMLImageElement) {
+        const w = it.size * W
+        const h = (w * im.naturalHeight) / (im.naturalWidth || 1)
+        ctx.drawImage(im, it.x * W - w / 2, it.y * canvas.height - h / 2, w, h)
+      }
+      continue
+    }
     ctx.fillStyle = it.color; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
     const px = it.size * W
     ctx.font = (it.kind === 'text' ? 'bold ' : '') + px + 'px system-ui, "Noto Naskh Arabic", sans-serif'
@@ -96,6 +121,7 @@ export default function StoryEditor({ files, onCancel, onPost }) {
   const [color, setColor] = useState('#ffffff')
   const [size, setSize] = useState(0.012)
   const [word, setWord] = useState('')
+  const [pendingImg, setPendingImg] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const canvasRef = useRef(null)
@@ -134,6 +160,8 @@ export default function StoryEditor({ files, onCancel, onPost }) {
       try { canvasRef.current.setPointerCapture(e.pointerId) } catch { /* ignore */ }
     } else if (tool === 'text' && word.trim()) {
       patch({ items: [...cur.items, { kind: 'text', text: word.trim(), color, size: 0.07, x: p[0], y: p[1] }] })
+    } else if (tool === 'sticker' && pendingImg) {
+      patch({ items: [...cur.items, { kind: 'img', url: pendingImg, size: 0.3, x: p[0], y: p[1] }] })
     } else if (tool === 'sticker' && word) {
       patch({ items: [...cur.items, { kind: 'sticker', text: word, color: '#fff', size: 0.14, x: p[0], y: p[1] }] })
     }
@@ -155,6 +183,7 @@ export default function StoryEditor({ files, onCancel, onPost }) {
     try {
       const outs = []
       for (const s of list) {
+        await Promise.all(s.items.filter((it) => it.kind === 'img').map((it) => loadStickerImg(it.url)))
         const c = document.createElement('canvas')
         paint(c, s)
         const blob = await new Promise((res) => c.toBlob(res, 'image/jpeg', 0.86))
@@ -237,16 +266,20 @@ export default function StoryEditor({ files, onCancel, onPost }) {
             </div>
           )}
           {tool === 'sticker' && (
-            <div className="flex gap-1 overflow-x-auto no-bar pb-2">
-              {STICKERS.map((s) => (
-                <button key={s} onClick={() => setWord(s)} className={'text-2xl p-1.5 rounded-xl shrink-0 ' + (word === s ? 'bg-white/30' : 'bg-white/10')}>{s}</button>
-              ))}
+            <div className="pb-2">
+              <StickerTray
+                onSend={(s) => {
+                  if (s && s.text) { setWord(s.text); setPendingImg('') }
+                  else if (s && s.mediaUrl) { setPendingImg(s.mediaUrl); setWord(''); loadStickerImg(s.mediaUrl).then(() => { if (canvasRef.current && cur) paint(canvasRef.current, cur) }) }
+                }}
+              />
+              <p className="text-white/50 text-[10.5px] px-1 pt-1">{lang === 'ar' ? 'اختر ملصقًا ثم المس الصورة لوضعه' : 'Pick a sticker, then tap the photo to place it'}</p>
             </div>
           )}
 
           <div className="flex items-center gap-1 pb-2">
             {tools.map(({ id, Icon, label }) => (
-              <button key={id} onClick={() => { setTool(id); if (id === 'sticker') setWord(''); if (id === 'text') setWord('') }} className={'flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl tap ' + (tool === id ? 'bg-white/20' : '')}>
+              <button key={id} onClick={() => { setTool(id); if (id === 'sticker') { setWord(''); setPendingImg('') } if (id === 'text') setWord('') }} className={'flex-1 flex flex-col items-center gap-0.5 py-1.5 rounded-xl tap ' + (tool === id ? 'bg-white/20' : '')}>
                 <Icon size={18} className="text-white" />
                 <span className="text-white/80 text-[10px]">{label}</span>
               </button>

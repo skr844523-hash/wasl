@@ -5,14 +5,14 @@ import Avatar from '../components/Avatar'
 import { NewChannelSheet } from '../components/Compose'
 import { db } from '../sdk/db'
 import { useLive, useLiveShared } from '../sdk/useLive'
-import { useI18n } from '../hooks/ui'
+import { useI18n, countNoun } from '../hooks/ui'
 import { useSession } from '../hooks/session'
 import {
   C, avatarFor, dmErrorText, openDm, safe, searchPeople, subscribeChannel, addContact as saveContact,
 } from '../hooks/wasl'
 
 export default function Discover() {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { user, profile } = useSession()
   const nav = useNavigate()
   const [tab, setTab] = useState('channels')
@@ -122,7 +122,7 @@ export default function Discover() {
         <div className="min-w-0">
           <p className="txt font-bold truncate">{c.title}</p>
           <p className="dim text-[11px] truncate">
-            @{c.handle || 'channel'} · {c.subscribers || 0} {t('subscribers')}
+            @{c.handle || 'channel'} · {countNoun(lang, 'subscribers', c.subscribers || 0)}
           </p>
           {c.description ? <p className="dim text-[11px] truncate">{c.description}</p> : null}
         </div>
@@ -194,12 +194,13 @@ export default function Discover() {
                 </div>
               )}
 
-              <div>
-                <p className="txt font-bold mb-2">{t('publicCh')}</p>
-                {loading && <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin brand-txt" /></div>}
-                {!loading && !publicOnes.length && <p className="dim text-sm py-4">{t('noChannels')}</p>}
-                <div className="space-y-2">{publicOnes.map((c) => <Card key={c.id} c={c} />)}</div>
-              </div>
+              {(loading || publicOnes.length > 0) && (
+                <div>
+                  <p className="txt font-bold mb-2">{t('publicCh')}</p>
+                  {loading && <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin brand-txt" /></div>}
+                  <div className="space-y-2">{publicOnes.map((c) => <Card key={c.id} c={c} />)}</div>
+                </div>
+              )}
             </>
           ) : (
             <>

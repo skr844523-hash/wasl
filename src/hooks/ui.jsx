@@ -243,4 +243,26 @@ export function ThemeProvider({ children }) {
 }
 
 export const useI18n = () => useContext(I18nCtx)
+
+/* Arabic number+noun agreement: 0 / 1 / 2 / 3-10 / 11+ forms, English falls back to n + plural.
+   Use for any count rendered next to a noun (members, viewers, subscribers, votes, mutual). */
+const NOUNS = {
+  viewers: { ar: { zero: 'لا مشاهدات', one: 'مشاهد واحد', two: 'مشاهدين', few: 'مشاهدين', many: 'مشاهدًا' }, en: ['viewer', 'viewers'] },
+  members: { ar: { zero: 'لا أعضاء', one: 'عضو واحد', two: 'عضوين', few: 'أعضاء', many: 'عضوًا' }, en: ['member', 'members'] },
+  subscribers: { ar: { zero: 'لا مشتركين', one: 'مشترك واحد', two: 'مشتركين', few: 'مشتركين', many: 'مشتركًا' }, en: ['subscriber', 'subscribers'] },
+  votes: { ar: { zero: 'لا أصوات', one: 'صوت واحد', two: 'صوتين', few: 'أصوات', many: 'صوتًا' }, en: ['vote', 'votes'] },
+  mutual: { ar: { zero: 'لا متابَعين مشتركين', one: 'متابَع مشترك واحد', two: 'متابَعين مشتركين', few: 'متابَعين مشتركين', many: 'متابَعًا مشتركًا' }, en: ['mutual follow', 'mutual follows'] },
+}
+export function countNoun(lang, key, n) {
+  const d = NOUNS[key]
+  if (!d) return String(n)
+  if (lang === 'ar') {
+    if (n === 0) return d.ar.zero
+    if (n === 1) return d.ar.one
+    if (n === 2) return d.ar.two
+    if (n <= 10) return `${n} ${d.ar.few}`
+    return `${n} ${d.ar.many}`
+  }
+  return `${n} ${n === 1 ? d.en[0] : d.en[1]}`
+}
 export const useTheme = () => useContext(ThemeCtx)
