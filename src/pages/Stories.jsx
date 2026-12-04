@@ -133,6 +133,17 @@ export default function Stories() {
   }, [!!viewer])
 
   const seenByMe = (storyId) => viewersOf(storyId).some((v) => v.userId === user.id)
+  // Arabic viewer count agrees with the number: 1 مشاهد واحد، 2 مشاهدان، 3-10 مشاهدين، 11+ مشاهدًا
+  const viewersLabel = (n) => {
+    if (lang === 'ar') {
+      if (n === 0) return 'لا مشاهدات'
+      if (n === 1) return 'مشاهد واحد'
+      if (n === 2) return 'مشاهدان'
+      if (n <= 10) return `${n} مشاهدين`
+      return `${n} مشاهدًا`
+    }
+    return n === 1 ? '1 viewer' : `${n} viewers`
+  }
 
   const notify = (m) => { setToast(m); setTimeout(() => setToast(''), 1800) }
 
@@ -709,7 +720,7 @@ export default function Stories() {
                   onClick={() => openViewersList(currentStory)}
                   className="w-full flex items-center gap-2 text-white/85 text-sm px-1 py-1.5 tap"
                 >
-                  <Eye size={15} /> {viewCount(currentStory.id)} {t('viewers')}
+                  <Eye size={15} /> {viewersLabel(viewCount(currentStory.id))}
                   <ChevronRight size={14} className={'ms-auto ' + (dir === 'rtl' ? 'rotate-180' : '')} />
                 </button>
                 {Object.keys(reactionTotals(currentStory.id) || {}).length ? (
