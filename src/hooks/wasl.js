@@ -646,6 +646,55 @@ export async function unpinMessage(chat) {
   return safe(db.deleteShared(C.pins, chat.id, { groupId: chat.groupId }), null)
 }
 
+
+/* ───────── blocking (WhatsApp-style) — user edge + per-DM-group edge, both server-enforced ───────── */
+
+export async function setBlock(meId, partner, chat) {
+  await safe(db.insert(C.blocked, { userId: partner.userId, name: partner.displayName }), null)
+  await dbSet(dbRef(rtdb, 'shared/wasl_block_users/' + meId + '/' + partner.userId), true)
+  const g = (chat && chat.groupId) || ''
+  if (g) await safe(dbSet(dbRef(rtdb, 'shared/wasl_block_groups/' + g + '/' + partner.userId), meId), null)
+}
+
+export async function unsetBlock(meId, partner, chat) {
+  const rows = await safe(db.select(C.blocked, { userId: partner.userId }), [])
+  for (const r of rows || []) await safe(db.delete(C.blocked, r.id), null)
+  await safe(dbRemove(dbRef(rtdb, 'shared/wasl_block_users/' + meId + '/' + partner.userId)), null)
+  const g = (chat && chat.groupId) || ''
+  if (g) await safe(dbRemove(dbRef(rtdb, 'shared/wasl_block_groups/' + g + '/' + partner.userId)), null)
+}
+
+/* { blocked: I blocked them, blockedBy: they blocked me } from the shared edges */
+export async function getBlockState(meId, otherId) {
+  const [a, b] = await Promise.all([
+    safe(dbGet(dbRef(rtdb, 'shared/wasl_block_users/' + meId + '/' + otherId)), null),
+    safe(dbGet(dbRef(rtdb, 'shared/wasl_block_users/' + otherId + '/' + meId)), null),
+  ])
+  return { blocked: !!(a && a.val && a.val()), blockedBy: !!(b && b.val && b.val()) }
+}
+
+/* blocking from a profile (no open chat): find the DM so the group edge is written too */
+export async function findDmChat(otherId) {
+  const me = myUid()
+  if (!me) return null
+  const idx = (await safe(dbGet(dbRef(rtdb, 'shared/wasl_chatidx/' + me)), null))
+  const map = (idx && idx.val && idx.val()) || {}
+  for (const id of Object.keys(map)) {
+    const c = await safe(db.getShared(C.chats, id), null)
+    if (c && c.type === 'dm' && (c.members || []).includes(otherId)) return c
+  }
+  return null
+}
+
+/* opening a DM re-asserts the group edge whenever I have the user blocked */
+export async function syncBlockEdge(chat, meId, otherId) {
+  try {
+    if (!chat || !chat.groupId || !otherId) return
+    const a = await dbGet(dbRef(rtdb, 'shared/wasl_block_users/' + meId + '/' + otherId))
+    if (a.val()) await dbSet(dbRef(rtdb, 'shared/wasl_block_groups/' + chat.groupId + '/' + otherId), meId)
+  } catch { /* ignore */ }
+}
+
 /* ───────── deleted-for-me — per-user, private, never touches the message ───────── */
 
 export async function hideMessage(msg, chat) {

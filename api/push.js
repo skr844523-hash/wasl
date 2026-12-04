@@ -72,6 +72,11 @@ export default async function handler(req, res) {
     const at = await accessToken()
     let sent = 0
     for (const uid of to) {
+      // a user who blocked the caller must never receive their call ring
+      if (type === 'call') {
+        const edge = await dbGet('shared/wasl_block_users/' + uid + '/' + caller, at)
+        if (edge) continue
+      }
       // recipient's own switch: notifications off means nothing is sent
       const pref = (await dbGet('shared/wasl_profiles/' + encodeURIComponent(uid) + '/notify', at)) || {}
       if (pref.enabled === false) continue

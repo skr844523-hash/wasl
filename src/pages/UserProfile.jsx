@@ -13,7 +13,7 @@ import { WEB_URL } from '../hooks/invite'
 import Verified from '../components/Verified'
 import {
   C, addContact as saveContact, dmErrorText, hasPendingRequest, lastSeenLabel, openDm, privacyOf, safe,
-  sendMessageRequest, submitReport, followUser, unfollowUser,
+  sendMessageRequest, submitReport, followUser, unfollowUser, setBlock, unsetBlock, findDmChat,
 } from '../hooks/wasl'
 
 export default function UserProfile() {
@@ -135,12 +135,12 @@ export default function UserProfile() {
   }
 
   const toggleBlock = async () => {
+    const dmChat = await findDmChat(id)
     if (blocked) {
-      const rows = await safe(db.select(C.blocked, { userId: id }, { limit: 5 }), [])
-      for (const r of rows || []) await safe(db.delete(C.blocked, r.id), null)
+      await unsetBlock(user.id, { userId: id, displayName: person && person.displayName }, dmChat)
       setBlocked(false)
     } else {
-      await safe(db.insert(C.blocked, { userId: id, name: person.displayName }), null)
+      await setBlock(user.id, { userId: id, displayName: person && person.displayName }, dmChat)
       setBlocked(true)
     }
   }

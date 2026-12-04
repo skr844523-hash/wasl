@@ -1,5 +1,6 @@
 import StickerTray from '../components/StickerTray'
 import { addToLib, loadLib } from '../hooks/stickers'
+import { setBlock, unsetBlock, getBlockState, syncBlockEdge } from '../hooks/wasl'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import {
@@ -342,6 +343,7 @@ export default function ChatRoom() {
   const [partner, setPartner] = useState(null)
   const [myPowers, setMyPowers] = useState([])
   const [blocked, setBlocked] = useState(false)
+  const [blockedBy, setBlockedBy] = useState(false)
   const [addMemberOpen, setAddMemberOpen] = useState(false)
   const [showJump, setShowJump] = useState(false)
   const [forwardMsg, setForwardMsg] = useState(null)
@@ -471,9 +473,12 @@ export default function ChatRoom() {
     let alive = true
     ;(async () => {
       const other = chat && chat.type === 'dm' ? (chat.members || []).find((m) => m !== user.id) : null
-      if (!other) { setBlocked(false); return }
-      const rows = await safe(db.select(C.blocked, { userId: other }, { limit: 5 }), [])
-      if (alive) setBlocked(!!(rows || []).length)
+      if (!other) { setBlocked(false); setBlockedBy(false); return }
+      const st = await getBlockState(user.id, other)
+      if (!alive) return
+      setBlocked(st.blocked)
+      setBlockedBy(st.blockedBy)
+      if (st.blocked) syncBlockEdge(chat, user.id, other)
     })()
     return () => { alive = false }
   }, [chat, user.id])
@@ -869,11 +874,10 @@ export default function ChatRoom() {
   const toggleBlock = async () => {
     if (!partner) return
     if (blocked) {
-      const rows = await safe(db.select(C.blocked, { userId: partner.userId }), [])
-      for (const r of rows || []) await safe(db.delete(C.blocked, r.id))
+      await unsetBlock(user.id, partner, chat)
       setBlocked(false)
     } else {
-      await safe(db.insert(C.blocked, { userId: partner.userId, name: partner.displayName }))
+      await setBlock(user.id, partner, chat)
       setBlocked(true)
     }
     setInfoOpen(false)
@@ -1199,6 +1203,10 @@ export default function ChatRoom() {
         <div className="shrink-0 bg-[var(--surface)] border-t border-line px-4 py-4 pb-[calc(var(--sab)+1rem)] text-center">
           <p className="dim text-sm flex items-center justify-center gap-2"><Ban size={14} /> {t('blockedNotice')}</p>
           <button onClick={toggleBlock} className="mt-2 text-xs brand-txt">{t('unblock')}</button>
+        </div>
+      ) : blockedBy ? (
+        <div className="shrink-0 bg-[var(--surface)] border-t border-line px-4 py-4 pb-[calc(var(--sab)+1rem)] text-center">
+          <p className="dim text-sm flex items-center justify-center gap-2"><Ban size={14} /> {t('blockedByNotice')}</p>
         </div>
       ) : (
         <div className="shrink-0 surface backdrop-blur border-t border-line pb-[calc(var(--sab)+0.5rem)] pt-2 px-2">

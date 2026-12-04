@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowRight, ArrowLeft, Radio, Users, Send, Image as ImageIcon, Trash2, Loader2, Check, X, Pencil } from 'lucide-react'
+import { ArrowRight, ArrowLeft, Radio, Users, Send, Image as ImageIcon, Trash2, Loader2, Check, X, Pencil, Film, Smile } from 'lucide-react'
+import StickerTray from '../components/StickerTray'
 import Avatar from '../components/Avatar'
 import { db } from '../sdk/db'
 import { social } from '../sdk/social'
@@ -24,6 +25,8 @@ export default function Channel() {
   const [failed, setFailed] = useState(false)
   const [editingPost, setEditingPost] = useState(null)
   const imgRef = useRef(null)
+  const vidRef = useRef(null)
+  const [tray, setTray] = useState(false)
 
   const { data: postsRaw, loading } = useLiveShared(C.posts, { filters: { channelId: id }, order: '-createdAt', limit: 60 })
   const posts = useMemo(() => (postsRaw || []).slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))), [postsRaw])
@@ -75,14 +78,20 @@ export default function Channel() {
         return
       }
       let mediaUrl = ''
-      if (file) {
+      let mediaType = ''
+      if (file && file.mediaUrl) {
+        // sticker straight from the tray
+        mediaUrl = file.mediaUrl
+        mediaType = 'sticker'
+      } else if (file) {
+        mediaType = String(file.type || '').startsWith('video/') ? 'video' : 'image'
         const up = await uploadMedia(file)
         mediaUrl = up.url
       }
       if (!text.trim() && !mediaUrl) { setBusy(false); return }
       await db.insertShared(
         C.posts,
-        { channelId: channel.id, text: text.trim(), mediaUrl, authorId: user.id, authorName: channel.title },
+        { channelId: channel.id, text: text.trim(), mediaUrl, mediaType, authorId: user.id, authorName: channel.title },
         undefined,
         { groupId: channel.groupId, visibleTo: channel.isPublic ? 'public' : 'group' },
       )
@@ -174,7 +183,11 @@ export default function Channel() {
                   </div>
                 )}
                 <article className="surface border border-line rounded-2xl overflow-hidden">
-                  {p.mediaUrl ? (
+                  {p.mediaUrl && p.mediaType === 'video' ? (
+                    <video src={p.mediaUrl} controls preload="metadata" className="w-full max-h-80 bg-black" />
+                  ) : p.mediaUrl && p.mediaType === 'sticker' ? (
+                    <div className="flex justify-center py-2"><img src={p.mediaUrl} alt="" className="w-36 h-36 object-contain" onError={(e) => { e.currentTarget.style.display = 'none' }} /></div>
+                  ) : p.mediaUrl ? (
                     <img
                       src={p.mediaUrl}
                       alt=""
@@ -225,6 +238,12 @@ export default function Channel() {
             <button onClick={() => imgRef.current && imgRef.current.click()} className="p-2.5 rounded-full tap hover:bg-[var(--surface2)]">
               <ImageIcon size={20} className="dim" />
             </button>
+            <button onClick={() => vidRef.current && vidRef.current.click()} className="p-2.5 rounded-full tap hover:bg-[var(--surface2)]">
+              <Film size={20} className="dim" />
+            </button>
+            <button onClick={() => setTray((v) => !v)} className="p-2.5 rounded-full tap hover:bg-[var(--surface2)]">
+              <Smile size={20} className="dim" />
+            </button>
             <div className="flex-1 surface-2 rounded-3xl border border-line px-3 py-2">
               <textarea
                 value={text}
@@ -249,6 +268,18 @@ export default function Channel() {
             className="hidden"
             onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) publish(f) }}
           />
+          <input
+            ref={vidRef}
+            type="file"
+            accept="video/*"
+            className="hidden"
+            onChange={(e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) publish(f) }}
+          />
+          {tray ? (
+            <div className="max-w-2xl mx-auto w-full">
+              <StickerTray onSend={(s) => { if (s && s.text) setText((cur) => (cur + ' ' + s.text).trim()); else if (s && s.mediaUrl) publish({ mediaUrl: s.mediaUrl }); setTray(false) }} />
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="shrink-0 surface border-t border-line px-4 py-3 pb-[calc(var(--sab)+0.75rem)] flex items-center justify-center gap-3">
